@@ -40,7 +40,7 @@ android {
         vectorDrawables.useSupportLibrary = true
 
         ndk {
-            abiFilters += arrayOf("armeabi-v7a", "arm64-v8a", "x86", "x86_64")
+            abiFilters += arrayOf("arm64-v8a") // Sofi: solo arm64 (POCO X5 Pro), APK mas pequeno
         }
     }
 
@@ -54,7 +54,7 @@ android {
                 ?.contains("creenshot") == true
             if (!isScreenshotTest) {
                 // only change the app name if we are not taking screenshots
-                resValue("string", "app_name", "Dicio-${gitBranch()}")
+                resValue("string", "app_name", "Sofi")
             }
         }
         release {
