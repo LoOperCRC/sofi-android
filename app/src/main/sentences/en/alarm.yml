@@ -1,0 +1,3 @@
+set:
+  - set|create an? alarm for|at .time.
+  - wake me up at .time.

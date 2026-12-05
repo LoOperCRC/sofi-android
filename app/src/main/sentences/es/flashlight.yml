@@ -1,0 +1,5 @@
+turn_on:
+  - enciende|enciendela|prende|prendela|activa la? linterna|luz|flash
+
+turn_off:
+  - apaga|apagala|desactiva la? linterna|luz|flash

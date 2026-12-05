@@ -1,0 +1,17 @@
+up:
+  - turn|raise|crank up the? volume
+  - volume up
+  - louder
+
+down:
+  - turn|lower down the? volume
+  - volume down
+  - quieter
+  - lower the? volume
+
+max:
+  - set|put|turn the? volume to? max|maximum|full
+  - full volume
+
+mute:
+  - mute|silence the? volume|phone|sound

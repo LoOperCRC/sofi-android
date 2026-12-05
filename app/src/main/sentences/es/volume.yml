@@ -1,0 +1,15 @@
+up:
+  - sube|subí|subile el? volumen
+  - más volumen
+
+down:
+  - baja|bajá|bajale el? volumen
+  - menos volumen
+
+max:
+  - pon|pone|poné el? volumen al? máximo|maximo|tope
+  - volumen al? máximo|maximo|tope
+
+mute:
+  - silencio
+  - silencia|mutea el? teléfono|telefono|volumen|sonido
