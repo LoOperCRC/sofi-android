@@ -13,10 +13,30 @@ jobs:
           distribution: temurin
           java-version: '21'
       - uses: gradle/actions/setup-gradle@v4
-      - name: Build debug APK
-        run: ./gradlew --no-daemon assembleDebug
-      - name: Upload APK
+      - name: Decode release keystore
+        env:
+          SOFI_KEYSTORE_B64: ${{ secrets.SOFI_KEYSTORE_B64 }}
+        run: |
+          echo "$SOFI_KEYSTORE_B64" | base64 -d > /tmp/sofi-release.jks
+          ls -la /tmp/sofi-release.jks
+      - name: Build release APK
+        run: ./gradlew --no-daemon assembleRelease
+      - name: Sign release APK
+        env:
+          SOFI_KEYSTORE_PASSWORD: ${{ secrets.SOFI_KEYSTORE_PASSWORD }}
+          SOFI_KEY_ALIAS: ${{ secrets.SOFI_KEY_ALIAS }}
+          SOFI_KEY_PASSWORD: ${{ secrets.SOFI_KEY_PASSWORD }}
+        run: |
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          APK_IN=$(ls app/build/outputs/apk/release/*.apk | head -1)
+          "$BT/zipalign" -p -f 4 "$APK_IN" /tmp/sofi-aligned.apk
+          "$BT/apksigner" sign --ks /tmp/sofi-release.jks --ks-key-alias "$SOFI_KEY_ALIAS" \
+            --ks-pass "pass:$SOFI_KEYSTORE_PASSWORD" --key-pass "pass:$SOFI_KEY_PASSWORD" \
+            --out app/build/outputs/apk/release/Sofi.apk /tmp/sofi-aligned.apk
+          "$BT/apksigner" verify --print-certs app/build/outputs/apk/release/Sofi.apk | head -3
+          ls -la app/build/outputs/apk/release/Sofi.apk
+      - name: Upload signed APK
         uses: actions/upload-artifact@v4
         with:
-          name: sofi-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
+          name: sofi-release-apk
+          path: app/build/outputs/apk/release/Sofi.apk
