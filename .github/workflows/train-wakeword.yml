@@ -1,0 +1,142 @@
+name: Train hey-sofi wake word
+on:
+  workflow_dispatch:
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+      - name: Install piper CLI and Spanish voices
+        run: |
+          curl -sfL 'https://github.com/rhasspy/piper/releases/download/2023.11.14-2/piper_linux_x86_64.tar.gz' -o piper.tar.gz
+          tar xzf piper.tar.gz
+          chmod +x piper/piper || true
+          ./piper/piper --help | head -5 || true
+          mkdir -p voices
+          base='https://huggingface.co/rhasspy/piper-voices/resolve/v1.0.0/es'
+          for v in es_MX/claude/high/es_MX-claude-high es_MX/ald/medium/es_MX-ald-medium es_ES/davefx/medium/es_ES-davefx-medium es_ES/mls_9972/low/es_ES-mls_9972-low es_ES/mls_10246/low/es_ES-mls_10246-low; do
+            name=$(basename "$v")
+            curl -sfL "$base/$v.onnx" -o "voices/$name.onnx"
+            curl -sfL "$base/$v.onnx.json" -o "voices/$name.onnx.json"
+          done
+          ls -la voices/
+      - name: Clone training repos and piper voice checkpoint
+        run: |
+          git clone --depth 1 https://github.com/dscripka/piper-sample-generator
+          git clone --depth 1 https://github.com/dscripka/openwakeword
+          curl -sfL 'https://github.com/rhasspy/piper-sample-generator/releases/download/v1.0.0/en-us-libritts-high.pt' -o piper-sample-generator/models/en-us-libritts-high.pt
+          ls -la piper-sample-generator/models/
+      - name: Install Python deps
+        run: |
+          pip install --no-cache-dir torch torchaudio --index-url https://download.pytorch.org/whl/cpu
+          pip install --no-cache-dir piper-phonemize espeak-phonemizer webrtcvad tqdm pyyaml mutagen==1.47.0 torchinfo==1.8.0 torchmetrics==1.2.0 speechbrain==0.5.14 audiomentations==0.33.0 torch-audiomentations==0.11.0 acoustics==0.2.6 pronouncing==0.2.0 deep-phonemizer==0.0.19
+          pip install --no-cache-dir -e ./openwakeword
+      - name: Pre-generate Spanish clips
+        env:
+          PIPER_BIN: ./piper/piper
+        run: |
+          mkdir -p my_custom_model/hey_sofi/positive_train my_custom_model/hey_sofi/positive_test my_custom_model/hey_sofi/negative_train my_custom_model/hey_sofi/negative_test
+          python tools/wakeword/gen_es_clips.py --phrases tools/wakeword/es_phrases_pos.txt --out my_custom_model/hey_sofi/positive_train --count 2400 --workers 4
+          python tools/wakeword/gen_es_clips.py --phrases tools/wakeword/es_phrases_pos.txt --out my_custom_model/hey_sofi/positive_test --count 320 --workers 4
+          python tools/wakeword/gen_es_clips.py --phrases tools/wakeword/es_phrases_neg.txt --out my_custom_model/hey_sofi/negative_train --count 1200 --workers 4
+          python tools/wakeword/gen_es_clips.py --phrases tools/wakeword/es_phrases_neg.txt --out my_custom_model/hey_sofi/negative_test --count 160 --workers 4
+      - name: Generate English clips (top-up with openwakeword train.py)
+        run: |
+          python openwakeword/openwakeword/train.py --training_config tools/wakeword/hey_sofi.yaml --generate_clips
+      - name: Upload generated clips
+        uses: actions/upload-artifact@v4
+        with:
+          name: hey-sofi-clips
+          path: my_custom_model/hey_sofi/
+          retention-days: 7
+
+  augment:
+    needs: generate
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+      - uses: actions/download-artifact@v4
+        with:
+          name: hey-sofi-clips
+          path: my_custom_model/hey_sofi/
+      - name: Clone repos
+        run: |
+          git clone --depth 1 https://github.com/dscripka/piper-sample-generator
+          git clone --depth 1 https://github.com/dscripka/openwakeword
+      - name: Install Python deps
+        run: |
+          pip install --no-cache-dir torch torchaudio --index-url https://download.pytorch.org/whl/cpu
+          pip install --no-cache-dir tqdm pyyaml mutagen==1.47.0 torchinfo==1.8.0 torchmetrics==1.2.0 speechbrain==0.5.14 audiomentations==0.33.0 torch-audiomentations==0.11.0 acoustics==0.2.6 pronouncing==0.2.0 deep-phonemizer==0.0.19 datasets==2.14.6
+          pip install --no-cache-dir -e ./openwakeword
+      - name: Download noise/background audio and room impulse responses
+        run: |
+          python tools/wakeword/download_aug_data.py
+          mkdir -p audioset
+          curl -sfL 'https://huggingface.co/datasets/agkphysics/AudioSet/resolve/main/data/bal_train09.tar' -o audioset/bal_train09.tar
+          cd audioset && tar -xf bal_train09.tar && cd ..
+          mkdir -p audioset_16k
+          find audioset/audio -name '*.flac' | head -2000 | xargs -P 4 -I{} sh -c 'f="{}"; ffmpeg -y -loglevel error -i "$f" -ar 16000 -ac 1 -sample_fmt s16 "audioset_16k/$(basename "${f%.flac}").wav"'
+          ls audioset_16k | wc -l
+      - name: Augment clips and compute features
+        run: |
+          python openwakeword/openwakeword/train.py --training_config tools/wakeword/hey_sofi.yaml --augment_clips
+      - name: Upload feature files
+        uses: actions/upload-artifact@v4
+        with:
+          name: hey-sofi-features
+          path: |
+            my_custom_model/hey_sofi/positive_features_train.npy
+            my_custom_model/hey_sofi/negative_features_train.npy
+            my_custom_model/hey_sofi/positive_features_test.npy
+            my_custom_model/hey_sofi/negative_features_test.npy
+          retention-days: 7
+
+  train:
+    needs: augment
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+      - uses: actions/download-artifact@v4
+        with:
+          name: hey-sofi-features
+          path: my_custom_model/hey_sofi/
+      - name: Clone repos
+        run: |
+          git clone --depth 1 https://github.com/dscripka/piper-sample-generator
+          git clone --depth 1 https://github.com/dscripka/openwakeword
+      - name: Install Python deps
+        run: |
+          pip install --no-cache-dir torch torchaudio --index-url https://download.pytorch.org/whl/cpu
+          pip install --no-cache-dir tqdm pyyaml mutagen==1.47.0 torchinfo==1.8.0 torchmetrics==1.2.0 speechbrain==0.5.14 audiomentations==0.33.0 torch-audiomentations==0.11.0 acoustics==0.2.6 pronouncing==0.2.0 deep-phonemizer==0.0.19
+          pip install --no-cache-dir -e ./openwakeword
+          pip install --no-cache-dir tensorflow-cpu==2.8.1 tensorflow_probability==0.16.0 onnx_tf==1.10.0 onnx
+      - name: Download negative training and validation features
+        run: |
+          python tools/wakeword/slice_npy.py --url 'https://huggingface.co/datasets/davidscripka/openwakeword_features/resolve/main/openwakeword_features_ACAV100M_2000_hrs_16bit.npy' --hours 150 --out openwakeword_features_ACAV100M_2000_hrs_16bit.npy
+          curl -sfL 'https://huggingface.co/datasets/davidscripka/openwakeword_features/resolve/main/validation_set_features.npy' -o validation_set_features.npy
+          ls -la *.npy
+      - name: Train model and convert to tflite
+        run: |
+          python openwakeword/openwakeword/train.py --training_config tools/wakeword/hey_sofi.yaml --train_model --convert_to_tflite 2>&1 | tee train.log
+      - name: Upload trained model
+        uses: actions/upload-artifact@v4
+        with:
+          name: hey-sofi-model
+          path: |
+            my_custom_model/hey_sofi.onnx
+            my_custom_model/hey_sofi.tflite
+            train.log
+          retention-days: 30
