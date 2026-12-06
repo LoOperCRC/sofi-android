@@ -26,17 +26,20 @@ def main():
         hoff = 12
     meta = ast.literal_eval(head[hoff:hoff + hlen].decode("latin1"))
     descr, fortran, shape = meta["descr"], meta["fortran_order"], meta["shape"]
-    assert not fortran and len(shape) == 2
-    row_bytes = shape[1] * (2 if descr.endswith("2") else 4)
+    assert not fortran and len(shape) >= 2
+    inner = 1
+    for d in shape[1:]:
+        inner *= d
+    row_bytes = inner * (2 if descr.endswith("2") else 4)
     # openwakeword features: one row = one 80 ms frame
-    rows = int(a.hours * 3600 / 0.08)
+    rows = int(a.hours * 3600 / (0.08 * (shape[1] if len(shape) == 3 else 1)))
     data_start = hoff + hlen
     total = data_start + rows * row_bytes
     print(f"original shape {shape} dtype {descr}; slicing {rows} rows ({total/1e9:.2f} GB)")
     fetch_range(a.url, 0, total - 1, a.out + ".raw")
     raw = open(a.out + ".raw", "rb").read()
     body = raw[data_start:data_start + rows * row_bytes]
-    new_meta = f"{{'descr': '{descr}', 'fortran_order': False, 'shape': ({rows}, {shape[1]}), }}"
+    new_meta = f"{{'descr': '{descr}', 'fortran_order': False, 'shape': ({rows}, {', '.join(str(d) for d in shape[1:])}{',' if len(shape)==2 else ''}), }}"
     pad = 64 - ((10 + len(new_meta) + 1) % 64)
     new_head = b"\x93NUMPY\x01\x00" + struct.pack("<H", len(new_meta) + pad + 1) + (new_meta + " " * pad + "\n").encode("latin1")
     with open(a.out, "wb") as f:
