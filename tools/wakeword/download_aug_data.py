@@ -31,9 +31,27 @@ if not os.path.exists(output_dir):
 output_dir = "./audioset_16k"
 if not os.path.exists(output_dir):
     os.mkdir(output_dir)
-    as_dataset = datasets.load_dataset("agkphysics/AudioSet", name="full", split="bal_train", streaming=True)
-    as_dataset = iter(as_dataset.cast_column("audio", datasets.Audio(sampling_rate=16000)))
-    for i in tqdm(range(2000)):
-        row = next(as_dataset)
-        scipy.io.wavfile.write(os.path.join(output_dir, f"as_{i:05d}.wav"), 16000,
-                               (row["audio"]["array"] * 32767).astype(np.int16))
+    import io
+    import pyarrow.parquet as pq
+    import soundfile as sf
+    import huggingface_hub
+    n = 0
+    for shard in range(8):
+        path = huggingface_hub.hf_hub_download(
+            "agkphysics/AudioSet", f"data/bal_train/{shard:02d}.parquet", repo_type="dataset")
+        table = pq.read_table(path, columns=["audio"])
+        for audio in table.column("audio").to_pylist():
+            if n >= 2000:
+                break
+            data, sr = sf.read(io.BytesIO(audio["bytes"]), dtype="float32")
+            if data.ndim > 1:
+                data = data.mean(axis=1)
+            if sr != 16000:
+                import librosa
+                data = librosa.resample(data, orig_sr=sr, target_sr=16000)
+            scipy.io.wavfile.write(os.path.join(output_dir, f"as_{n:05d}.wav"), 16000,
+                                   (data * 32767).astype(np.int16))
+            n += 1
+        if n >= 2000:
+            break
+    print(f"saved {n} audioset clips")
