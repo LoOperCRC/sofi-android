@@ -183,6 +183,7 @@ jobs:
           ls -la *.npy
       - name: Train model and convert to tflite
         run: |
+          mkdir -p "./mit_rirs" "./audioset_16k" "./fma"
           set -o pipefail
           python openwakeword/openwakeword/train.py --training_config tools/wakeword/hey_sofi.yaml --train_model --convert_to_tflite 2>&1 | tee train.log
       - name: Upload trained model and log
