@@ -112,11 +112,6 @@ jobs:
       - name: Download noise/background audio and room impulse responses
         run: |
           python tools/wakeword/download_aug_data.py
-          mkdir -p audioset
-          curl -sfL 'https://huggingface.co/datasets/agkphysics/AudioSet/resolve/main/data/bal_train09.tar' -o audioset/bal_train09.tar
-          cd audioset && tar -xf bal_train09.tar && cd ..
-          mkdir -p audioset_16k
-          find audioset/audio -name '*.flac' | head -2000 | xargs -P 4 -I{} sh -c 'f="{}"; ffmpeg -y -loglevel error -i "$f" -ar 16000 -ac 1 -sample_fmt s16 "audioset_16k/$(basename "${f%.flac}").wav"'
           ls audioset_16k | wc -l
       - name: Augment clips and compute features
         run: |
