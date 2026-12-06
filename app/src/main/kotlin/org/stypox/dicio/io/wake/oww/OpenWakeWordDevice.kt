@@ -113,7 +113,7 @@ class OpenWakeWordDevice(
                     }
                 }, null)
             }
-            val id = cm.cameraIdList.firstOrNull() ?: return
+            val id = org.stypox.dicio.skills.sofi.sofiTorchId(cm) ?: return
             cm.setTorchMode(id, !torchOn)
             torchOn = !torchOn
         } catch (t: Throwable) {

@@ -661,3 +661,44 @@ class SofiRecordSkill(info: SkillInfo, data: StandardRecognizerData<Sentences.So
         }
     }
 }
+
+
+// ---------------------------------------------------------------- 12. Linterna (lumos / nox)
+
+fun sofiTorchId(cm: android.hardware.camera2.CameraManager): String? =
+    cm.cameraIdList.firstOrNull {
+        cm.getCameraCharacteristics(it)
+            .get(android.hardware.camera2.CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
+    }
+
+object SofiTorchInfo : SkillInfo("sofi_torch") {
+    override fun name(context: Context) = "Linterna"
+    override fun sentenceExample(context: Context) = "Lumos / Nox"
+
+    @Composable
+    override fun icon() = rememberVectorPainter(Icons.Default.NotificationsOff)
+
+    override fun build(ctx: SkillContext): Skill<*>? {
+        val data = Sentences.SofiTorch[ctx.sentencesLanguage] ?: return null
+        return SofiTorchSkill(SofiTorchInfo, data)
+    }
+}
+
+class SofiTorchSkill(info: SkillInfo, data: StandardRecognizerData<Sentences.SofiTorch>) :
+    StandardRecognizerSkill<Sentences.SofiTorch>(info, data) {
+    override suspend fun generateOutput(
+        ctx: SkillContext,
+        inputData: Sentences.SofiTorch
+    ): SkillOutput {
+        return try {
+            val cm = ctx.android.getSystemService(Context.CAMERA_SERVICE)
+                as android.hardware.camera2.CameraManager
+            val id = sofiTorchId(cm) ?: return SofiOutput("Este teléfono no tiene linterna")
+            val on = inputData is Sentences.SofiTorch.On
+            cm.setTorchMode(id, on)
+            SofiOutput(if (on) "Linterna encendida" else "Linterna apagada")
+        } catch (e: Exception) {
+            SofiOutput("No pude manejar la linterna")
+        }
+    }
+}
