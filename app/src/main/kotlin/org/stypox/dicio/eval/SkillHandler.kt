@@ -72,6 +72,7 @@ class SkillHandler @Inject constructor(
         SofiLocationInfo,
         SofiAgendaInfo,
         SofiMeetingInfo,
+        SofiRecordInfo,
     )
 
     private val fallbackSkillInfoList = listOf(

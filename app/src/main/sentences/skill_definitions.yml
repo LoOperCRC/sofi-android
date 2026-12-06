@@ -213,6 +213,12 @@ skills:
       - id: today
       - id: tomorrow
 
+  - id: sofi_record
+    specificity: high
+    sentences:
+      - id: start
+      - id: stop
+
   - id: sofi_meeting
     specificity: high
     sentences:

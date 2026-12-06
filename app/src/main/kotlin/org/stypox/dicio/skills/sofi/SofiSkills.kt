@@ -607,3 +607,57 @@ class SofiMeetingSkill(info: SkillInfo, data: StandardRecognizerData<Sentences.S
         }
     }
 }
+
+
+// ---------------------------------------------------------------- 11. Grabar audio
+
+object SofiRecordInfo : SkillInfo("sofi_record") {
+    override fun name(context: Context) = "Grabar audio"
+    override fun sentenceExample(context: Context) = "Graba audio / Detener grabación"
+
+    @Composable
+    override fun icon() = rememberVectorPainter(Icons.Default.NotificationsOff)
+
+    override fun build(ctx: SkillContext): Skill<*>? {
+        val data = Sentences.SofiRecord[ctx.sentencesLanguage] ?: return null
+        return SofiRecordSkill(SofiRecordInfo, data)
+    }
+}
+
+class SofiRecordSkill(info: SkillInfo, data: StandardRecognizerData<Sentences.SofiRecord>) :
+    StandardRecognizerSkill<Sentences.SofiRecord>(info, data) {
+    override suspend fun generateOutput(
+        ctx: SkillContext,
+        inputData: Sentences.SofiRecord
+    ): SkillOutput {
+        return try {
+            when (inputData) {
+                is Sentences.SofiRecord.Start -> {
+                    if (org.stypox.dicio.io.wake.SofiRecorder.isRecording())
+                        return SofiOutput("Ya estoy grabando")
+                    ctx.android.startService(android.content.Intent(
+                        ctx.android, org.stypox.dicio.io.wake.WakeService::class.java)
+                        .apply { action = org.stypox.dicio.io.wake.WakeService.ACTION_REC_START })
+                    kotlinx.coroutines.delay(600)
+                    if (org.stypox.dicio.io.wake.SofiRecorder.isRecording())
+                        SofiOutput("Grabando. Para terminar, di hey Sofi, detener grabación, o usa el botón de la notificación")
+                    else SofiOutput("No pude empezar a grabar. Activa primero la escucha de Sofi")
+                }
+                is Sentences.SofiRecord.Stop -> {
+                    if (!org.stypox.dicio.io.wake.SofiRecorder.isRecording())
+                        return SofiOutput("No estoy grabando")
+                    ctx.android.startService(android.content.Intent(
+                        ctx.android, org.stypox.dicio.io.wake.WakeService::class.java)
+                        .apply { action = org.stypox.dicio.io.wake.WakeService.ACTION_REC_STOP })
+                    kotlinx.coroutines.delay(1500)
+                    val n = org.stypox.dicio.io.wake.SofiRecorder.lastSavedName
+                    if (!org.stypox.dicio.io.wake.SofiRecorder.isRecording() && n != null)
+                        SofiOutput("Grabación guardada en la carpeta Música, Sofi")
+                    else SofiOutput("No pude guardar la grabación")
+                }
+            }
+        } catch (e: Exception) {
+            SofiOutput("No pude manejar la grabación")
+        }
+    }
+}

@@ -85,6 +85,16 @@ class WakeService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_REC_START || intent?.action == ACTION_REC_STOP) {
+            try { createForegroundNotification(wakeDevice.isHeyDicio.value) } catch (_: Throwable) {}
+            if (intent.action == ACTION_REC_START) {
+                if (listening.get()) SofiRecorder.start(this)
+            } else {
+                SofiRecorder.stop(this)
+                try { createForegroundNotification(wakeDevice.isHeyDicio.value) } catch (_: Throwable) {}
+            }
+            return START_STICKY
+        }
         if (intent?.action == ACTION_STOP_WAKE_SERVICE) {
             listening.set(false)
             return START_NOT_STICKY
@@ -163,7 +173,7 @@ class WakeService : Service() {
                 getString(
                     if (isHeyDicio) R.string.wake_service_foreground_notification
                     else R.string.wake_custom_service_foreground_notification
-                )
+                ).let { if (SofiRecorder.isRecording()) "Sofi está grabando audio" else it }
             )
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setOngoing(true)
@@ -180,6 +190,18 @@ class WakeService : Service() {
                     PendingIntent.FLAG_IMMUTABLE,
                 ),
             ))
+            .apply {
+                if (SofiRecorder.isRecording()) addAction(NotificationCompat.Action(
+                    R.drawable.ic_stop_circle_white,
+                    "Detener grabación",
+                    PendingIntent.getService(
+                        this@WakeService, 1,
+                        Intent(this@WakeService, WakeService::class.java)
+                            .apply { action = ACTION_REC_STOP },
+                        PendingIntent.FLAG_IMMUTABLE,
+                    ),
+                ))
+            }
             .build()
 
         startForeground(FOREGROUND_NOTIFICATION_ID, notification)
@@ -205,7 +227,8 @@ class WakeService : Service() {
                     audio = ShortArray(wakeDevice.frameSize())
                 }
 
-                ar.read(audio, 0, audio.size)
+                val n = ar.read(audio, 0, audio.size)
+                if (n > 0) SofiRecorder.write(audio, n)
 
                 val wakeWordDetected = wakeDevice.processFrame(audio)
                 if (wakeWordDetected && Instant.now() > nextWakeWordAllowed) {
@@ -216,6 +239,7 @@ class WakeService : Service() {
                 lastHeard.set(Instant.now())
             }
         } finally {
+            SofiRecorder.stop(this)
             ar.stop()
             ar.release()
         }
@@ -367,6 +391,8 @@ class WakeService : Service() {
         private const val WAKE_WORD_BACKOFF_MILLIS = 4000L
         private const val ACTION_STOP_WAKE_SERVICE =
             "org.stypox.dicio.io.wake.WakeService.ACTION_STOP"
+        const val ACTION_REC_START = "org.stypox.dicio.io.wake.WakeService.ACTION_REC_START"
+        const val ACTION_REC_STOP = "org.stypox.dicio.io.wake.WakeService.ACTION_REC_STOP"
         private const val RELEASE_STT_RESOURCES_MILLIS = 1000L * 60 * 5 // 5 minutes
     }
 }

@@ -1,0 +1,7 @@
+start:
+  - graba|grabar|empieza|empezar|inicia|iniciar|comienza|comenzar audio|sonido|voz
+  - graba|grabar|empieza|empezar|inicia|iniciar|comienza|comenzar la? grabacion
+  - graba|grabar
+stop:
+  - detener|detiene|deten|para|parar|termina|terminar|finaliza|finalizar|deja|dejar de? la? grabacion|grabar|grabando
+  - detener|detiene|deten|para|parar|termina|terminar|finaliza|finalizar|guarda|guardar la? grabacion|audio
