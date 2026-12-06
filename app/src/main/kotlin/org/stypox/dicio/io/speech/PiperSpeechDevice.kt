@@ -12,6 +12,7 @@ import com.k2fsa.sherpa.onnx.OfflineTts
 import com.k2fsa.sherpa.onnx.OfflineTtsConfig
 import com.k2fsa.sherpa.onnx.OfflineTtsModelConfig
 import com.k2fsa.sherpa.onnx.OfflineTtsVitsModelConfig
+import com.k2fsa.sherpa.onnx.SherpaLib
 import org.dicio.skill.context.SpeechOutputDevice
 import java.io.File
 import java.io.FileOutputStream
@@ -54,13 +55,16 @@ class PiperSpeechDevice(private val context: Context, locale: Locale) : SpeechOu
             val dir = File(root, "voz")
             val ok = File(root, "voz.ok")
             if (!ok.exists()) {
-                toast("Sofi: descargando su voz (115 MB), un momento. Mientras tanto usa la voz del teléfono.")
+                toast("Sofi: descargando su voz (125 MB), un momento. Mientras tanto usa la voz del teléfono.")
                 root.mkdirs()
                 dir.deleteRecursively()
                 downloadAndUnzip(root)
                 ok.writeText("ok")
             }
             if (released) return
+            val lib = File(dir, "libsherpa-onnx-jni.so")
+            lib.setReadOnly()
+            SherpaLib.path = lib.absolutePath
             val config = OfflineTtsConfig(
                 model = OfflineTtsModelConfig(
                     vits = OfflineTtsVitsModelConfig(
@@ -224,6 +228,6 @@ class PiperSpeechDevice(private val context: Context, locale: Locale) : SpeechOu
     companion object {
         private val TAG = PiperSpeechDevice::class.simpleName
         const val MODEL_URL =
-            "https://github.com/LoOperCRC/sofi-android/releases/download/models-v1/piper-es_AR-daniela-high.zip"
+            "https://github.com/LoOperCRC/sofi-android/releases/download/models-v1/sofi-voz-v2.zip"
     }
 }

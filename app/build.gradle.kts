@@ -33,7 +33,7 @@ android {
         applicationId = "com.sofi.dicio"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 19
+        versionCode = 20
         versionName = "4.2"
         testInstrumentationRunner = "org.stypox.dicio.CustomTestRunner"
 
@@ -181,7 +181,6 @@ dependencies {
     // Vosk
     implementation(libs.jna) { artifact { type = "aar" } }
     implementation(libs.vosk.android)
-    implementation(files("libs/sherpa-arm64.aar")) // Sofi: TTS Piper offline (sherpa-onnx 1.13.8)
 
     // LiteRT / Tensorflow Lite
     implementation(libs.litert)
