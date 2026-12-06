@@ -88,7 +88,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: my_custom_model
-          key: wakeword-features-v2
+          key: wakeword-features-v3
       - uses: actions/download-artifact@v4
         with:
           name: hey-sofi-clips
@@ -104,7 +104,7 @@ jobs:
       - name: Install Python deps
         run: |
           pip install --no-cache-dir "numpy<2" torch==2.0.1 torchaudio==2.0.2 --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple
-          pip install --no-cache-dir "numpy<2" tqdm pyyaml mutagen==1.47.0 torchinfo==1.8.0 torchmetrics==1.2.0 speechbrain==0.5.14 audiomentations==0.33.0 torch-audiomentations==0.11.0 acoustics==0.2.6 pronouncing==0.2.0 deep-phonemizer==0.0.19 datasets==2.14.6 pyarrow==12.0.1
+          pip install --no-cache-dir "numpy<2" tqdm pyyaml mutagen==1.47.0 torchinfo==1.8.0 torchmetrics==1.2.0 speechbrain==0.5.14 audiomentations==0.33.0 torch-audiomentations==0.11.0 acoustics==0.2.6 pronouncing==0.2.0 deep-phonemizer==0.0.19 datasets==2.14.6 pyarrow==12.0.1 webrtcvad
           pip install --no-cache-dir -e ./openwakeword
           pip install --no-cache-dir "numpy==1.26.4"
       - name: Install ffmpeg and espeak
@@ -115,6 +115,7 @@ jobs:
           ls audioset_16k | wc -l
       - name: Augment clips and compute features
         run: |
+          set -o pipefail
           python openwakeword/openwakeword/train.py --training_config tools/wakeword/hey_sofi.yaml --augment_clips 2>&1 | tee augment.log
       - name: Upload augment log
         if: always()
