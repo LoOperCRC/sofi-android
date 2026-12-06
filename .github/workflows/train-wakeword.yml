@@ -88,7 +88,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: my_custom_model
-          key: wakeword-features-v3
+          key: wakeword-features-v4
       - uses: actions/download-artifact@v4
         with:
           name: hey-sofi-clips
@@ -120,6 +120,8 @@ jobs:
         run: |
           python tools/wakeword/download_aug_data.py
           ls audioset_16k | wc -l
+      - name: Filter junk positive clips
+        run: python tools/wakeword/filter_clips.py
       - name: Augment clips and compute features
         run: |
           set -o pipefail
