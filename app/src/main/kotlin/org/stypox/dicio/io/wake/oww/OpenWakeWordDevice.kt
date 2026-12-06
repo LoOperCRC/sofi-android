@@ -104,10 +104,10 @@ class OpenWakeWordDevice(
         }
 
         for (i in 0..<OwwModel.MEL_INPUT_COUNT) {
-            audio[i] = audio16bitPcm[i].toFloat() / 32768.0f
+            audio[i] = audio16bitPcm[i].toFloat() // raw int16 scale, same as training pipeline
         }
 
-        return model!!.processFrame(audio) > 0.8f
+        return model!!.processFrame(audio) > 0.9f
     }
 
     override fun frameSize(): Int {
@@ -128,7 +128,7 @@ class OpenWakeWordDevice(
         val TAG = OpenWakeWordDevice::class.simpleName
         const val MEL_URL = "https://github.com/dscripka/openWakeWord/releases/download/v0.5.1/melspectrogram.tflite"
         const val EMB_URL = "https://github.com/dscripka/openWakeWord/releases/download/v0.5.1/embedding_model.tflite"
-        const val WAKE_URL = "https://github.com/Stypox/dicio-android/releases/download/v2.0/hey_dicio_v6.0.tflite"
+        const val WAKE_URL = "https://github.com/LoOperCRC/sofi-android/releases/download/models-v1/hey_sofi.tflite"
 
         private fun userWakeFile(context: Context) =
             File(context.filesDir, "openWakeWord/userwake.tflite")
