@@ -15,12 +15,18 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.foundation.background
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.ui.graphics.Color
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import dagger.hilt.android.AndroidEntryPoint
 import org.stypox.dicio.ui.nav.Navigation
+
+val LocalIsSheet = compositionLocalOf { false }
 
 /**
  * Sofi: la misma pantalla de MainActivity, pero como hoja que sube desde abajo
@@ -37,6 +43,7 @@ class SheetActivity : MainActivity() {
                 modifier = Modifier
                     .weight(0.34f)
                     .fillMaxWidth()
+                    .background(Color.Black.copy(alpha = 0.45f))
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
@@ -57,7 +64,7 @@ class SheetActivity : MainActivity() {
                         )
                     )
                 ) {
-                    Navigation()
+                    CompositionLocalProvider(LocalIsSheet provides true) { Navigation() }
                 }
             }
         }

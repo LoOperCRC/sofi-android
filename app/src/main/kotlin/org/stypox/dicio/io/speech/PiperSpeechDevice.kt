@@ -72,7 +72,7 @@ class PiperSpeechDevice(private val context: Context, locale: Locale) : SpeechOu
                         tokens = File(dir, "tokens.txt").absolutePath,
                         dataDir = File(dir, "espeak-ng-data").absolutePath,
                     ),
-                    numThreads = 4,
+                    numThreads = 2,
                     debug = false,
                     provider = "cpu",
                 )

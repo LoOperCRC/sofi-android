@@ -192,7 +192,8 @@ open class MainActivity : BaseActivity() {
     override fun onDestroy() {
         // the wake word service remains active in the background,
         // so we need to release resources that it does not need manually
-        sttInputDevice.reinitializeToReleaseResources()
+        // la hoja no suelta el STT: el WakeService lo libera solo tras un rato
+        if (this !is SheetActivity) sttInputDevice.reinitializeToReleaseResources()
         isCreated -= 1
         super.onDestroy()
     }

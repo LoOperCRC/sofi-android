@@ -94,7 +94,7 @@ fun HomeScreen(
 
     HomeScreen(
         skillContext = viewModel.skillContext,
-        skills = enabledSkillsInfo.value,
+        skills = if (org.stypox.dicio.LocalIsSheet.current) null else enabledSkillsInfo.value,
         interactionLog = interactionsState.value,
         sttState = sttState.value,
         onSttClick = {
