@@ -54,6 +54,10 @@ def main():
     ap.add_argument("--workers", type=int, default=4)
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
+    existing = len([f for f in os.listdir(a.out) if f.endswith(".wav")])
+    if existing >= a.count:
+        print(f"skip: {existing} clips already in {a.out}")
+        return
     tmp_dir = os.path.join(a.out, "_tmp")
     os.makedirs(tmp_dir, exist_ok=True)
     phrases = [l.strip() for l in open(a.phrases, encoding="utf-8") if l.strip()]

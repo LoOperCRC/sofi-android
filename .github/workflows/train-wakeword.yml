@@ -11,14 +11,18 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.10'
-      - name: Install ffmpeg
+      - name: Restore generated clips cache
+        uses: actions/cache@v4
+        with:
+          path: my_custom_model
+          key: wakeword-clips-v2
+      - name: Install ffmpeg and espeak
         run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg espeak-ng
       - name: Install piper CLI and Spanish voices
         run: |
           curl -sfL 'https://github.com/rhasspy/piper/releases/download/2023.11.14-2/piper_linux_x86_64.tar.gz' -o piper.tar.gz
           tar xzf piper.tar.gz
           chmod +x piper/piper || true
-          ./piper/piper --help | head -5 || true
           mkdir -p voices
           base='https://huggingface.co/rhasspy/piper-voices/resolve/v1.0.0/es'
           for v in es_MX/claude/high/es_MX-claude-high es_MX/ald/medium/es_MX-ald-medium es_ES/davefx/medium/es_ES-davefx-medium es_ES/mls_9972/low/es_ES-mls_9972-low es_ES/mls_10246/low/es_ES-mls_10246-low; do
@@ -32,7 +36,6 @@ jobs:
           git clone --depth 1 https://github.com/dscripka/piper-sample-generator
           git clone --depth 1 https://github.com/dscripka/openwakeword
           curl -sfL 'https://github.com/rhasspy/piper-sample-generator/releases/download/v1.0.0/en-us-libritts-high.pt' -o piper-sample-generator/models/en-us-libritts-high.pt
-          ls -la piper-sample-generator/models/
       - name: Patch pronouncing for OOV wake-word tokens
         run: |
           SP=$(python -c "import site; print(site.getsitepackages()[0])")
@@ -55,7 +58,16 @@ jobs:
       - name: Generate English clips (top-up with openwakeword train.py)
         run: |
           mkdir -p mit_rirs audioset_16k fma
-          python openwakeword/openwakeword/train.py --training_config tools/wakeword/hey_sofi.yaml --generate_clips
+          df -h .
+          python openwakeword/openwakeword/train.py --training_config tools/wakeword/hey_sofi.yaml --generate_clips 2>&1 | tee generate.log
+          df -h .
+      - name: Upload generate log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: hey-sofi-gen-log
+          path: generate.log
+          retention-days: 7
       - name: Upload generated clips
         uses: actions/upload-artifact@v4
         with:
@@ -72,6 +84,11 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.10'
+      - name: Restore feature cache
+        uses: actions/cache@v4
+        with:
+          path: my_custom_model
+          key: wakeword-features-v2
       - uses: actions/download-artifact@v4
         with:
           name: hey-sofi-clips
@@ -90,7 +107,7 @@ jobs:
           pip install --no-cache-dir "numpy<2" tqdm pyyaml mutagen==1.47.0 torchinfo==1.8.0 torchmetrics==1.2.0 speechbrain==0.5.14 audiomentations==0.33.0 torch-audiomentations==0.11.0 acoustics==0.2.6 pronouncing==0.2.0 deep-phonemizer==0.0.19 datasets==2.14.6
           pip install --no-cache-dir -e ./openwakeword
           pip install --no-cache-dir "numpy==1.26.4"
-      - name: Install ffmpeg
+      - name: Install ffmpeg and espeak
         run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg espeak-ng
       - name: Download noise/background audio and room impulse responses
         run: |
@@ -103,7 +120,14 @@ jobs:
           ls audioset_16k | wc -l
       - name: Augment clips and compute features
         run: |
-          python openwakeword/openwakeword/train.py --training_config tools/wakeword/hey_sofi.yaml --augment_clips
+          python openwakeword/openwakeword/train.py --training_config tools/wakeword/hey_sofi.yaml --augment_clips 2>&1 | tee augment.log
+      - name: Upload augment log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: hey-sofi-augment-log
+          path: augment.log
+          retention-days: 7
       - name: Upload feature files
         uses: actions/upload-artifact@v4
         with:
@@ -141,7 +165,6 @@ jobs:
           pip install --no-cache-dir "numpy<2" torch==2.0.1 torchaudio==2.0.2 --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple
           pip install --no-cache-dir "numpy<2" tqdm pyyaml mutagen==1.47.0 torchinfo==1.8.0 torchmetrics==1.2.0 speechbrain==0.5.14 audiomentations==0.33.0 torch-audiomentations==0.11.0 acoustics==0.2.6 pronouncing==0.2.0 deep-phonemizer==0.0.19
           pip install --no-cache-dir -e ./openwakeword
-          pip install --no-cache-dir "numpy==1.26.4"
           pip install --no-cache-dir tensorflow-cpu==2.8.1 tensorflow_probability==0.16.0 onnx_tf==1.10.0 onnx
           pip install --no-cache-dir "numpy==1.26.4"
       - name: Download negative training and validation features
@@ -152,7 +175,8 @@ jobs:
       - name: Train model and convert to tflite
         run: |
           python openwakeword/openwakeword/train.py --training_config tools/wakeword/hey_sofi.yaml --train_model --convert_to_tflite 2>&1 | tee train.log
-      - name: Upload trained model
+      - name: Upload trained model and log
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: hey-sofi-model
