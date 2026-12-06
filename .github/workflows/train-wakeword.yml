@@ -16,13 +16,6 @@ jobs:
         with:
           path: my_custom_model
           key: wakeword-clips-v2
-      - name: Download openwakeword feature models
-        run: |
-          mkdir -p openwakeword/openwakeword/resources/models
-          for f in melspectrogram.onnx melspectrogram.tflite embedding_model.onnx embedding_model.tflite; do
-            curl -sfL "https://github.com/dscripka/openWakeWord/releases/download/v0.5.1/$f" -o "openwakeword/openwakeword/resources/models/$f"
-          done
-          ls -l openwakeword/openwakeword/resources/models
       - name: Install ffmpeg and espeak
         run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg espeak-ng
       - name: Install piper CLI and Spanish voices
