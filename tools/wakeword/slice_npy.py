@@ -34,17 +34,29 @@ def main():
     # openwakeword features: one row = one 80 ms frame
     rows = int(a.hours * 3600 / (0.08 * (shape[1] if len(shape) == 3 else 1)))
     data_start = hoff + hlen
-    total = data_start + rows * row_bytes
-    print(f"original shape {shape} dtype {descr}; slicing {rows} rows ({total/1e9:.2f} GB)")
-    fetch_range(a.url, 0, total - 1, a.out + ".raw")
-    raw = open(a.out + ".raw", "rb").read()
-    body = raw[data_start:data_start + rows * row_bytes]
+    total_rows = shape[0]
+    rows = min(rows, total_rows)
+    nchunks = 25
+    per = rows // nchunks
+    rows = per * nchunks
+    print(f"original shape {shape} dtype {descr}; sampling {rows} rows in {nchunks} spread chunks ({rows*row_bytes/1e9:.2f} GB)")
     new_meta = f"{{'descr': '{descr}', 'fortran_order': False, 'shape': ({rows}, {', '.join(str(d) for d in shape[1:])}{',' if len(shape)==2 else ''}), }}"
     pad = 64 - ((10 + len(new_meta) + 1) % 64)
     new_head = b"\x93NUMPY\x01\x00" + struct.pack("<H", len(new_meta) + pad + 1) + (new_meta + " " * pad + "\n").encode("latin1")
+    stride = (total_rows - per) // (nchunks - 1)
     with open(a.out, "wb") as f:
         f.write(new_head)
-        f.write(body)
+        for c in range(nchunks):
+            r0 = c * stride
+            start = data_start + r0 * row_bytes
+            end = start + per * row_bytes - 1
+            fetch_range(a.url, start, end, a.out + ".part")
+            body = open(a.out + ".part", "rb").read()
+            assert len(body) == per * row_bytes, (c, len(body))
+            f.write(body)
+            print(f"chunk {c} rows {r0}-{r0+per}", flush=True)
+    import os
+    os.remove(a.out + ".part")
     print(f"wrote {a.out}")
 
 if __name__ == "__main__":
