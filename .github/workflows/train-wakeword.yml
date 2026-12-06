@@ -155,6 +155,10 @@ jobs:
         with:
           name: hey-sofi-features
           path: my_custom_model/hey_sofi/
+      - uses: actions/download-artifact@v4
+        with:
+          name: hey-sofi-clips
+          path: my_custom_model/hey_sofi/
       - name: Clone repos
         run: |
           git clone --depth 1 https://github.com/dscripka/piper-sample-generator
