@@ -73,6 +73,13 @@ class WakeService : Service() {
     override fun onCreate() {
         super.onCreate()
         notificationManager = getSystemService(this, NotificationManager::class.java)!!
+        try {
+            if (ContextCompat.checkSelfPermission(this, RECORD_AUDIO) == PERMISSION_GRANTED) {
+                sttInputDevice.tryLoad(null)
+            }
+        } catch (t: Throwable) {
+            Log.w(TAG, "No pude precargar el STT", t)
+        }
 
         scope.launch {
             // Recreate the notification so that it says the correct thing (i.e. there is a
@@ -257,8 +264,7 @@ class WakeService : Service() {
         sttInputDevice.tryLoad(skillEvaluator::processInputEvent)
 
         // Unload the STT after a while because it would be using RAM uselessly
-        handler.removeCallbacks(releaseSttResourcesRunnable)
-        handler.postDelayed(releaseSttResourcesRunnable, RELEASE_STT_RESOURCES_MILLIS)
+        // Sofi: el STT queda cargado para que el siguiente "hey Sofi" responda al instante
 
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || MainActivity.isInForeground > 0 ||
             android.provider.Settings.canDrawOverlays(this)) {

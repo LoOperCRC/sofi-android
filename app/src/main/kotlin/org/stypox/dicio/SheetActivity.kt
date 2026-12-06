@@ -35,38 +35,8 @@ val LocalIsSheet = compositionLocalOf { false }
 @AndroidEntryPoint
 class SheetActivity : MainActivity() {
 
-    @OptIn(ExperimentalLayoutApi::class)
     @Composable
     override fun RootContent() {
-        Column(modifier = Modifier.fillMaxSize()) {
-            Box(
-                modifier = Modifier
-                    .weight(0.34f)
-                    .fillMaxWidth()
-                    .background(Color.Black.copy(alpha = 0.45f))
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                    ) { finish() }
-            )
-            Surface(
-                modifier = Modifier
-                    .weight(0.66f)
-                    .fillMaxWidth(),
-                shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-                color = MaterialTheme.colorScheme.background,
-                shadowElevation = 12.dp,
-            ) {
-                Box(
-                    modifier = Modifier.windowInsetsPadding(
-                        WindowInsets.safeDrawing.only(
-                            WindowInsetsSides.Bottom
-                        )
-                    )
-                ) {
-                    CompositionLocalProvider(LocalIsSheet provides true) { Navigation() }
-                }
-            }
-        }
+        CompositionLocalProvider(LocalIsSheet provides true) { Navigation() }
     }
 }

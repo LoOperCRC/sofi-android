@@ -114,7 +114,7 @@ private fun SttFabImpl(state: SttState, onClick: () -> Unit, modifier: Modifier 
 }
 
 @Composable
-private fun sttFabText(state: SttState): String {
+internal fun sttFabText(state: SttState): String {
     return when (state) {
         NoMicrophonePermission -> stringResource(R.string.grant_microphone_permission)
         NotInitialized -> ""

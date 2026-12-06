@@ -112,7 +112,7 @@ fun SkillSettingsScreen(
                 }
             }
         }
-        items(skills) { skill ->
+        items(skills.filter { it.build(viewModel.skillContext) != null }) { skill ->
             // Note: calling build() here is slightly wasteful as it constructs a skill object
             // just to check availability, but it ensures correct results regardless of whether
             // the skill is enabled or disabled by the user.

@@ -148,6 +148,7 @@ open class MainActivity : BaseActivity() {
         }
 
         maybeAskOverlayPermission()
+        maybeAskBatteryExemption()
 
         composeSetContent {
             RootContent()
@@ -189,11 +190,36 @@ open class MainActivity : BaseActivity() {
         }
     }
 
+    /** Sofi: pide una vez (max 2) no ahorrar bateria, para que Android no mate la escucha. */
+    private fun maybeAskBatteryExemption() {
+        if (this is SheetActivity || intent?.action == ACTION_WAKE_WORD) return
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return
+        // primero el permiso de superponer; la bateria se pide en una apertura posterior
+        if (!android.provider.Settings.canDrawOverlays(this)) return
+        val pm = getSystemService(android.content.Context.POWER_SERVICE) as? android.os.PowerManager
+            ?: return
+        if (pm.isIgnoringBatteryOptimizations(packageName)) return
+        val prefs = getSharedPreferences("sofi_prefs", MODE_PRIVATE)
+        val asked = prefs.getInt("battery_asked", 0)
+        if (asked >= 2) return
+        prefs.edit().putInt("battery_asked", asked + 1).apply()
+        try {
+            startActivity(
+                Intent(
+                    android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                    android.net.Uri.parse("package:$packageName")
+                )
+            )
+        } catch (e: Exception) {
+            Log.w(TAG, "Cannot open battery optimization screen", e)
+        }
+    }
+
     override fun onDestroy() {
         // the wake word service remains active in the background,
         // so we need to release resources that it does not need manually
         // la hoja no suelta el STT: el WakeService lo libera solo tras un rato
-        if (this !is SheetActivity) sttInputDevice.reinitializeToReleaseResources()
+        // Sofi: el STT queda cargado para que "hey Sofi" responda rapido
         isCreated -= 1
         super.onDestroy()
     }

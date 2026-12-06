@@ -172,7 +172,7 @@ class OpenWakeWordDevice(
             toggleTorch()
             return false
         }
-        return heyScore > 0.9f
+        return heyScore > HEY_THRESHOLD
     }
 
     override fun frameSize(): Int {
@@ -195,6 +195,7 @@ class OpenWakeWordDevice(
         const val EMB_URL = "https://github.com/dscripka/openWakeWord/releases/download/v0.5.1/embedding_model.tflite"
         const val LUMOS_URL = "https://github.com/LoOperCRC/sofi-android/releases/download/models-v1/lumos.tflite"
         const val LUMOS_THRESHOLD = 0.9f
+        const val HEY_THRESHOLD = 0.8f
         const val WAKE_URL = "https://github.com/LoOperCRC/sofi-android/releases/download/models-v1/hey_sofi.tflite"
 
         private fun userWakeFile(context: Context) =

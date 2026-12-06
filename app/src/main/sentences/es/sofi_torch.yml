@@ -1,7 +1,7 @@
 on:
-  - lumos
+  - lumos|lumus|lumo|lumes|lunos|lumus
   - enciende|encender|prende|prender|activa|activar|pon|poner la? linterna|luz|flash|lampara
   - enciende|encender|prende|prender|activa|activar|pon|poner la? lampara|luz|linterna
 off:
-  - nox
+  - nox|nocs|noks|noc
   - apaga|apagar|desactiva|desactivar|quita|quitar la? linterna|luz|flash|lampara

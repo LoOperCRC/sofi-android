@@ -26,6 +26,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.hilt.navigation.compose.hiltViewModel
 import dev.shreyaspatil.permissionflow.compose.rememberPermissionFlowRequestLauncher
+import dev.shreyaspatil.permissionflow.compose.rememberPermissionState
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
 import org.dicio.skill.context.SkillContext
@@ -92,6 +93,21 @@ fun HomeScreen(
     val sttState = viewModel.sttInputDevice.uiState.collectAsState()
     val wakeState = viewModel.wakeDevice.state.collectAsState()
 
+    if (org.stypox.dicio.LocalIsSheet.current) {
+        val micState = rememberPermissionState(android.Manifest.permission.RECORD_AUDIO)
+        val micLauncher = rememberPermissionFlowRequestLauncher()
+        SofiPillScreen(
+            skillContext = viewModel.skillContext,
+            interactionLog = interactionsState.value,
+            sttState = sttState.value,
+            onSttClick = {
+                viewModel.sttInputDevice.onClick(viewModel.skillEvaluator::processInputEvent)
+            },
+            onMicPermission = { micLauncher.launch(arrayOf(android.Manifest.permission.RECORD_AUDIO)) },
+            micGranted = micState.value.isGranted,
+        )
+        return
+    }
     HomeScreen(
         skillContext = viewModel.skillContext,
         skills = if (org.stypox.dicio.LocalIsSheet.current) null else enabledSkillsInfo.value,
