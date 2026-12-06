@@ -10,11 +10,15 @@ import android.location.Location
 import android.location.LocationManager
 import android.net.Uri
 import android.os.BatteryManager
+import android.media.AudioManager
 import android.provider.AlarmClock
+import android.provider.CalendarContract
 import android.provider.ContactsContract
 import android.provider.Settings
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AddAlert
+import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.NotificationsOff
 import androidx.compose.material.icons.filled.AttachMoney
 import androidx.compose.material.icons.filled.BatteryFull
 import androidx.compose.material.icons.filled.Chat
@@ -36,6 +40,7 @@ import org.json.JSONObject
 import org.stypox.dicio.io.graphical.HeadlineSpeechSkillOutput
 import org.stypox.dicio.sentences.Sentences
 import org.stypox.dicio.util.PERMISSION_COARSE_LOCATION
+import org.stypox.dicio.util.PERMISSION_READ_CALENDAR
 import org.stypox.dicio.util.PERMISSION_READ_CONTACTS
 import java.io.File
 import java.net.HttpURLConnection
@@ -493,5 +498,112 @@ class SofiLocationSkill(info: SkillInfo, data: StandardRecognizerData<Sentences.
                 String.format(Locale.US, "%.4f", loc.latitude).replace('.', ',') +
                 ", longitud " + String.format(Locale.US, "%.4f", loc.longitude).replace('.', ',')
         )
+    }
+}
+
+// ---------------------------------------------------------------- 7. Agenda
+
+object SofiAgendaInfo : SkillInfo("sofi_agenda") {
+    override fun name(context: Context) = "Leer agenda"
+    override fun sentenceExample(context: Context) = "Qué tengo hoy / Qué tengo mañana"
+
+    @Composable
+    override fun icon() = rememberVectorPainter(Icons.Default.CalendarMonth)
+
+    override val neededPermissions: List<Permission> = listOf(PERMISSION_READ_CALENDAR)
+
+    override fun build(ctx: SkillContext): Skill<*>? {
+        val data = Sentences.SofiAgenda[ctx.sentencesLanguage] ?: return null
+        return SofiAgendaSkill(SofiAgendaInfo, data)
+    }
+}
+
+class SofiAgendaSkill(info: SkillInfo, data: StandardRecognizerData<Sentences.SofiAgenda>) :
+    StandardRecognizerSkill<Sentences.SofiAgenda>(info, data) {
+    override suspend fun generateOutput(
+        ctx: SkillContext,
+        inputData: Sentences.SofiAgenda
+    ): SkillOutput = withContext(Dispatchers.IO) {
+        val tomorrow = inputData is Sentences.SofiAgenda.Tomorrow
+        val day = java.util.Calendar.getInstance().apply {
+            set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0)
+            set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0)
+            if (tomorrow) add(java.util.Calendar.DAY_OF_YEAR, 1)
+        }
+        val start = day.timeInMillis
+        val end = start + 24L * 3600 * 1000
+        val label = if (tomorrow) "mañana" else "hoy"
+        val events = mutableListOf<Triple<Long, Boolean, String>>()
+        try {
+            val uri = CalendarContract.Instances.CONTENT_URI.buildUpon()
+                .appendPath(start.toString()).appendPath(end.toString()).build()
+            ctx.android.contentResolver.query(
+                uri,
+                arrayOf(
+                    CalendarContract.Instances.TITLE,
+                    CalendarContract.Instances.BEGIN,
+                    CalendarContract.Instances.ALL_DAY
+                ),
+                null, null, CalendarContract.Instances.BEGIN + " ASC"
+            )?.use { c ->
+                while (c.moveToNext()) {
+                    val title = c.getString(0)?.takeIf { it.isNotBlank() } ?: "Sin título"
+                    events.add(Triple(c.getLong(1), c.getInt(2) == 1, title))
+                }
+            }
+        } catch (e: SecurityException) {
+            return@withContext SofiOutput("Me falta el permiso para leer tu agenda")
+        } catch (e: Exception) {
+            return@withContext SofiOutput("No pude leer tu agenda")
+        }
+        if (events.isEmpty()) return@withContext SofiOutput("No tienes eventos $label")
+        val fmt = SimpleDateFormat("h:mm a", Locale("es", "CR"))
+        val parts = events.take(6).map { (begin, allDay, title) ->
+            if (allDay) "todo el día, $title" else "a las ${fmt.format(Date(begin))}, $title"
+        }
+        val n = events.size
+        val head = if (n == 1) "$label tienes 1 evento" else "$label tienes $n eventos"
+        val extra = if (n > 6) ". Y ${n - 6} más" else ""
+        SofiOutput(head.replaceFirstChar { it.uppercase() } + ": " + parts.joinToString(". ") + extra)
+    }
+}
+
+// ---------------------------------------------------------------- 10. Modo reunión
+
+object SofiMeetingInfo : SkillInfo("sofi_meeting") {
+    override fun name(context: Context) = "Modo reunión"
+    override fun sentenceExample(context: Context) = "Activa el modo reunión / Termina la reunión"
+
+    @Composable
+    override fun icon() = rememberVectorPainter(Icons.Default.NotificationsOff)
+
+    override fun build(ctx: SkillContext): Skill<*>? {
+        val data = Sentences.SofiMeeting[ctx.sentencesLanguage] ?: return null
+        return SofiMeetingSkill(SofiMeetingInfo, data)
+    }
+}
+
+class SofiMeetingSkill(info: SkillInfo, data: StandardRecognizerData<Sentences.SofiMeeting>) :
+    StandardRecognizerSkill<Sentences.SofiMeeting>(info, data) {
+    override suspend fun generateOutput(
+        ctx: SkillContext,
+        inputData: Sentences.SofiMeeting
+    ): SkillOutput {
+        val am = ctx.android.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+            ?: return SofiOutput("No pude cambiar el modo del teléfono")
+        return try {
+            when (inputData) {
+                is Sentences.SofiMeeting.On -> {
+                    am.ringerMode = AudioManager.RINGER_MODE_VIBRATE
+                    SofiOutput("Modo reunión activado. El teléfono queda en vibración")
+                }
+                is Sentences.SofiMeeting.Off -> {
+                    am.ringerMode = AudioManager.RINGER_MODE_NORMAL
+                    SofiOutput("Modo reunión terminado. El sonido volvió a la normalidad")
+                }
+            }
+        } catch (e: Exception) {
+            SofiOutput("No pude cambiar el modo del teléfono")
+        }
     }
 }

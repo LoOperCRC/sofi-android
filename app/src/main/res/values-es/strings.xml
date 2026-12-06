@@ -219,6 +219,7 @@
     <string name="pref_wake_custom_import_summary_oww">Sustituye la palabra de activación predeterminada «Hey Sofi» por un modelo TFLite personalizado; puedes descargar algunos modelos personalizados desde github.com/dscripka/openWakeWord/releases</string>
     <string name="pref_weather_length_unit_metric">Métrica</string>
     <string name="perm_location">ver su ubicación</string>
+    <string name="perm_calendar">leer su agenda</string>
     <string name="perm_read_contacts">leer sus contactos</string>
     <string name="pref_weather_length_unit">Unidad de medida</string>
     <string name="pref_weather_length_unit_imperial">Imperial</string>

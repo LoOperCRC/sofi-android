@@ -6,8 +6,13 @@ import java.io.File
 class OwwModel(
     melSpectrogramPath: File,
     embeddingPath: File,
-    wakeWordPath: File
+    wakeWordPath: File,
+    secondWakeWordPath: File? = null,
 ) : AutoCloseable {
+    /** Sofi: puntaje del segundo modelo ("lumos") en el ultimo frame procesado. */
+    @Volatile var lastSecondScore: Float = 0.0f
+        private set
+    private var secondInterpreter: Interpreter? = null
     @Suppress("JoinDeclarationAndAssignment")
     private val melInterpreter: Interpreter
     private val embInterpreter: Interpreter
@@ -34,6 +39,14 @@ class OwwModel(
             melInterpreter.close()
             embInterpreter.close()
             throw t
+        }
+
+        if (secondWakeWordPath != null) {
+            try {
+                secondInterpreter = loadModel(secondWakeWordPath)
+            } catch (t: Throwable) {
+                secondInterpreter = null // el segundo modelo es opcional
+            }
         }
     }
 
@@ -83,6 +96,11 @@ class OwwModel(
 
             val wakeOutput = FloatArray(1)
             wakeInterpreter.run(arrayOf(accumulatedEmbOutputs), arrayOf(wakeOutput))
+            secondInterpreter?.let {
+                val out2 = FloatArray(1)
+                it.run(arrayOf(accumulatedEmbOutputs), arrayOf(out2))
+                lastSecondScore = out2[0]
+            }
             return wakeOutput[0]
         }
     }
@@ -94,6 +112,7 @@ class OwwModel(
             melInterpreter.close()
             embInterpreter.close()
             wakeInterpreter.close()
+            secondInterpreter?.close()
         }
     }
 

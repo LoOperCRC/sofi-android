@@ -32,6 +32,11 @@ class OpenWakeWordDevice(
     private val melFile = FileToDownload(MEL_URL, File(owwFolder, "melspectrogram.tflite"))
     private val embFile = FileToDownload(EMB_URL, File(owwFolder, "embedding.tflite"))
     private val wakeFile = FileToDownload(WAKE_URL, File(owwFolder, "wake.tflite"))
+    private val lumosFile = FileToDownload(LUMOS_URL, File(owwFolder, "lumos.tflite"))
+    private var lumosDownloadStarted = false
+    private var lastLumosToggleMs = 0L
+    private var torchOn = false
+    private var torchCallbackRegistered = false
     private val userWakeFile = userWakeFile(appContext)
     private val userWakeFileExists = userWakeFile.exists()
     private val allModelFiles =
@@ -72,7 +77,47 @@ class OpenWakeWordDevice(
                 return@launch
             }
 
+            tryDownloadLumos()
             _state.value = WakeState.NotLoaded
+        }
+    }
+
+    private fun tryDownloadLumos() {
+        try {
+            owwFolder.mkdirs()
+            if (lumosFile.needsToBeDownloaded()) {
+                kotlinx.coroutines.runBlocking {
+                    downloadBinaryFilesWithPartial(
+                        urlsFiles = listOf(lumosFile),
+                        httpClient = okHttpClient,
+                        cacheDir = cacheDir,
+                    ) { }
+                }
+            }
+        } catch (t: Throwable) {
+            Log.w(TAG, "Lumos model not downloaded", t)
+        }
+    }
+
+    private fun toggleTorch() {
+        val now = System.currentTimeMillis()
+        if (now - lastLumosToggleMs < 2500) return
+        lastLumosToggleMs = now
+        try {
+            val cm = appContext.getSystemService(Context.CAMERA_SERVICE) as android.hardware.camera2.CameraManager
+            if (!torchCallbackRegistered) {
+                torchCallbackRegistered = true
+                cm.registerTorchCallback(object : android.hardware.camera2.CameraManager.TorchCallback() {
+                    override fun onTorchModeChanged(cameraId: String, enabled: Boolean) {
+                        torchOn = enabled
+                    }
+                }, null)
+            }
+            val id = cm.cameraIdList.firstOrNull() ?: return
+            cm.setTorchMode(id, !torchOn)
+            torchOn = !torchOn
+        } catch (t: Throwable) {
+            Log.w(TAG, "Lumos torch toggle failed", t)
         }
     }
 
@@ -88,12 +133,26 @@ class OpenWakeWordDevice(
                 throw IOException("Model has not been downloaded yet")
             }
 
+            if (!lumosFile.file.exists() && !lumosDownloadStarted) {
+                lumosDownloadStarted = true
+                scope.launch {
+                    tryDownloadLumos()
+                    if (lumosFile.file.exists()) {
+                        // recarga el modelo para incluir lumos
+                        val old = model
+                        model = null
+                        old?.close()
+                        _state.value = WakeState.NotLoaded
+                    }
+                }
+            }
             try {
                 _state.value = WakeState.Loading
                 model = OwwModel(
                     melFile.file,
                     embFile.file,
                     if (userWakeFileExists) userWakeFile else wakeFile.file,
+                    if (lumosFile.file.exists()) lumosFile.file else null,
                 )
                 _state.value = WakeState.Loaded
             } catch (t: Throwable) {
@@ -107,7 +166,13 @@ class OpenWakeWordDevice(
             audio[i] = audio16bitPcm[i].toFloat() // raw int16 scale, same as training pipeline
         }
 
-        return model!!.processFrame(audio) > 0.9f
+        val m = model ?: return false
+        val heyScore = m.processFrame(audio)
+        if (m.lastSecondScore > LUMOS_THRESHOLD) {
+            toggleTorch()
+            return false
+        }
+        return heyScore > 0.9f
     }
 
     override fun frameSize(): Int {
@@ -128,6 +193,8 @@ class OpenWakeWordDevice(
         val TAG = OpenWakeWordDevice::class.simpleName
         const val MEL_URL = "https://github.com/dscripka/openWakeWord/releases/download/v0.5.1/melspectrogram.tflite"
         const val EMB_URL = "https://github.com/dscripka/openWakeWord/releases/download/v0.5.1/embedding_model.tflite"
+        const val LUMOS_URL = "https://github.com/LoOperCRC/sofi-android/releases/download/models-v1/lumos.tflite"
+        const val LUMOS_THRESHOLD = 0.9f
         const val WAKE_URL = "https://github.com/LoOperCRC/sofi-android/releases/download/models-v1/hey_sofi.tflite"
 
         private fun userWakeFile(context: Context) =

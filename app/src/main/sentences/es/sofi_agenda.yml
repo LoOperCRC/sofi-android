@@ -1,0 +1,10 @@
+today:
+  - que|cuales eventos|reuniones|citas|cosas tengo hoy
+  - que tengo hoy
+  - lee|leer|dime|dame mi|la? agenda|calendario de? hoy
+  - agenda|calendario de hoy
+tomorrow:
+  - que|cuales eventos|reuniones|citas|cosas tengo manana
+  - que tengo manana
+  - lee|leer|dime|dame mi|la? agenda|calendario de? manana
+  - agenda|calendario de manana

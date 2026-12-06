@@ -1,0 +1,6 @@
+on:
+  - activa|activar|pon|poner|inicia|iniciar|entra|entrar modo|en? el? reunion
+  - estoy en reunion
+off:
+  - desactiva|desactivar|quita|quitar|termina|terminar|sal|salir modo|del? el? reunion
+  - termine la reunion

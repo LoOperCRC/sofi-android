@@ -206,3 +206,15 @@ skills:
     specificity: high
     sentences:
       - id: where
+
+  - id: sofi_agenda
+    specificity: high
+    sentences:
+      - id: today
+      - id: tomorrow
+
+  - id: sofi_meeting
+    specificity: high
+    sentences:
+      - id: on
+      - id: off
