@@ -1,0 +1,204 @@
+name: Train lumos wake word
+on:
+  workflow_dispatch:
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+      - name: Restore generated clips cache
+        uses: actions/cache@v4
+        with:
+          path: my_custom_model
+          key: lumos-clips-v1
+      - name: Install ffmpeg and espeak
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg espeak-ng
+      - name: Install piper CLI and Spanish voices
+        run: |
+          curl -sfL 'https://github.com/rhasspy/piper/releases/download/2023.11.14-2/piper_linux_x86_64.tar.gz' -o piper.tar.gz
+          tar xzf piper.tar.gz
+          chmod +x piper/piper || true
+          mkdir -p voices
+          base='https://huggingface.co/rhasspy/piper-voices/resolve/v1.0.0/es'
+          for v in es_MX/claude/high/es_MX-claude-high es_MX/ald/medium/es_MX-ald-medium es_ES/davefx/medium/es_ES-davefx-medium es_ES/mls_9972/low/es_ES-mls_9972-low es_ES/mls_10246/low/es_ES-mls_10246-low; do
+            name=$(basename "$v")
+            curl -sfL "$base/$v.onnx" -o "voices/$name.onnx"
+            curl -sfL "$base/$v.onnx.json" -o "voices/$name.onnx.json"
+          done
+          ls -la voices/
+      - name: Clone training repos and piper voice checkpoint
+        run: |
+          git clone --depth 1 https://github.com/dscripka/piper-sample-generator
+          git clone --depth 1 https://github.com/dscripka/openwakeword
+          curl -sfL 'https://github.com/rhasspy/piper-sample-generator/releases/download/v1.0.0/en-us-libritts-high.pt' -o piper-sample-generator/models/en-us-libritts-high.pt
+      - name: Patch pronouncing for OOV wake-word tokens
+        run: |
+          SP=$(python -c "import site; print(site.getsitepackages()[0])")
+          cp tools/wakeword/sitecustomize.py "$SP/sitecustomize.py"
+      - name: Install Python deps
+        run: |
+          pip install --no-cache-dir "numpy<2" torch==2.0.1 torchaudio==2.0.2 --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple
+          pip install --no-cache-dir "numpy<2" piper-phonemize espeak-phonemizer webrtcvad tqdm pyyaml mutagen==1.47.0 torchinfo==1.8.0 torchmetrics==1.2.0 speechbrain==0.5.14 audiomentations==0.33.0 torch-audiomentations==0.11.0 acoustics==0.2.6 pronouncing==0.2.0 deep-phonemizer==0.0.19
+          pip install --no-cache-dir -e ./openwakeword
+          pip install --no-cache-dir "numpy==1.26.4"
+      - name: Pre-generate Spanish clips
+        env:
+          PIPER_BIN: ./piper/piper
+        run: |
+          mkdir -p my_custom_model/lumos/positive_train my_custom_model/lumos/positive_test my_custom_model/lumos/negative_train my_custom_model/lumos/negative_test
+          python tools/wakeword/gen_es_clips.py --phrases tools/wakeword/es_phrases_lumos_pos.txt --out my_custom_model/lumos/positive_train --count 2400 --workers 4
+          python tools/wakeword/gen_es_clips.py --phrases tools/wakeword/es_phrases_lumos_pos.txt --out my_custom_model/lumos/positive_test --count 320 --workers 4
+          python tools/wakeword/gen_es_clips.py --phrases tools/wakeword/es_phrases_lumos_neg.txt --out my_custom_model/lumos/negative_train --count 1200 --workers 4
+          python tools/wakeword/gen_es_clips.py --phrases tools/wakeword/es_phrases_lumos_neg.txt --out my_custom_model/lumos/negative_test --count 160 --workers 4
+      - name: Generate English clips (top-up with openwakeword train.py)
+        run: |
+          mkdir -p mit_rirs audioset_16k fma
+          df -h .
+          python openwakeword/openwakeword/train.py --training_config tools/wakeword/lumos.yaml --generate_clips 2>&1 | tee generate.log
+          df -h .
+      - name: Upload generate log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lumos-gen-log
+          path: generate.log
+          retention-days: 7
+      - name: Upload generated clips
+        uses: actions/upload-artifact@v4
+        with:
+          name: lumos-clips
+          path: my_custom_model/lumos/
+          retention-days: 7
+
+  augment:
+    needs: generate
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+      - name: Restore feature cache
+        uses: actions/cache@v4
+        with:
+          path: my_custom_model
+          key: lumos-features-v1
+      - uses: actions/download-artifact@v4
+        with:
+          name: lumos-clips
+          path: my_custom_model/lumos/
+      - name: Clone repos
+        run: |
+          git clone --depth 1 https://github.com/dscripka/piper-sample-generator
+          git clone --depth 1 https://github.com/dscripka/openwakeword
+      - name: Patch pronouncing for OOV wake-word tokens
+        run: |
+          SP=$(python -c "import site; print(site.getsitepackages()[0])")
+          cp tools/wakeword/sitecustomize.py "$SP/sitecustomize.py"
+      - name: Install Python deps
+        run: |
+          pip install --no-cache-dir "numpy<2" torch==2.0.1 torchaudio==2.0.2 --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple
+          pip install --no-cache-dir "numpy<2" tqdm pyyaml mutagen==1.47.0 torchinfo==1.8.0 torchmetrics==1.2.0 speechbrain==0.5.14 audiomentations==0.33.0 torch-audiomentations==0.11.0 acoustics==0.2.6 pronouncing==0.2.0 deep-phonemizer==0.0.19 datasets==2.14.6 pyarrow==12.0.1 webrtcvad piper-phonemize espeak-phonemizer
+          pip install --no-cache-dir -e ./openwakeword
+          pip install --no-cache-dir "numpy==1.26.4"
+      - name: Download openwakeword feature models
+        run: |
+          mkdir -p openwakeword/openwakeword/resources/models
+          for f in melspectrogram.onnx melspectrogram.tflite embedding_model.onnx embedding_model.tflite; do
+            curl -sfL "https://github.com/dscripka/openWakeWord/releases/download/v0.5.1/$f" -o "openwakeword/openwakeword/resources/models/$f"
+          done
+          ls -l openwakeword/openwakeword/resources/models
+      - name: Install ffmpeg and espeak
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg espeak-ng
+      - name: Download noise/background audio and room impulse responses
+        run: |
+          python tools/wakeword/download_aug_data.py
+          ls audioset_16k | wc -l
+      - name: Filter junk positive clips
+        run: python tools/wakeword/filter_clips_lumos.py
+      - name: Augment clips and compute features
+        run: |
+          set -o pipefail
+          python openwakeword/openwakeword/train.py --training_config tools/wakeword/lumos.yaml --augment_clips 2>&1 | tee augment.log
+      - name: Upload augment log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lumos-augment-log
+          path: augment.log
+          retention-days: 7
+      - name: Upload feature files
+        uses: actions/upload-artifact@v4
+        with:
+          name: lumos-features
+          path: |
+            my_custom_model/lumos/positive_features_train.npy
+            my_custom_model/lumos/negative_features_train.npy
+            my_custom_model/lumos/positive_features_test.npy
+            my_custom_model/lumos/negative_features_test.npy
+          retention-days: 7
+
+  train:
+    needs: augment
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+      - uses: actions/download-artifact@v4
+        with:
+          name: lumos-features
+          path: my_custom_model/lumos/
+      - uses: actions/download-artifact@v4
+        with:
+          name: lumos-clips
+          path: my_custom_model/lumos/
+      - name: Clone repos
+        run: |
+          git clone --depth 1 https://github.com/dscripka/piper-sample-generator
+          git clone --depth 1 https://github.com/dscripka/openwakeword
+      - name: Patch pronouncing for OOV wake-word tokens
+        run: |
+          SP=$(python -c "import site; print(site.getsitepackages()[0])")
+          cp tools/wakeword/sitecustomize.py "$SP/sitecustomize.py"
+      - name: Install Python deps
+        run: |
+          pip install --no-cache-dir "numpy<2" torch==2.0.1 torchaudio==2.0.2 --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple
+          pip install --no-cache-dir "numpy<2" tqdm pyyaml mutagen==1.47.0 torchinfo==1.8.0 torchmetrics==1.2.0 speechbrain==0.5.14 audiomentations==0.33.0 torch-audiomentations==0.11.0 acoustics==0.2.6 pronouncing==0.2.0 deep-phonemizer==0.0.19 webrtcvad piper-phonemize espeak-phonemizer
+          pip install --no-cache-dir -e ./openwakeword
+          pip install --no-cache-dir tensorflow-cpu==2.8.1 tensorflow_probability==0.16.0 onnx_tf==1.10.0 onnx==1.13.1 protobuf==3.20.3
+          pip install --no-cache-dir "numpy==1.26.4"
+      - name: Download openwakeword feature models
+        run: |
+          mkdir -p openwakeword/openwakeword/resources/models
+          for f in melspectrogram.onnx melspectrogram.tflite embedding_model.onnx embedding_model.tflite; do
+            curl -sfL "https://github.com/dscripka/openWakeWord/releases/download/v0.5.1/$f" -o "openwakeword/openwakeword/resources/models/$f"
+          done
+      - name: Download negative training and validation features
+        run: |
+          python tools/wakeword/slice_npy.py --url 'https://huggingface.co/datasets/davidscripka/openwakeword_features/resolve/main/openwakeword_features_ACAV100M_2000_hrs_16bit.npy' --hours 600 --out openwakeword_features_ACAV100M_2000_hrs_16bit.npy
+          curl -sfL 'https://huggingface.co/datasets/davidscripka/openwakeword_features/resolve/main/validation_set_features.npy' -o validation_set_features.npy
+          ls -la *.npy
+      - name: Train model and convert to tflite
+        run: |
+          mkdir -p "./mit_rirs" "./audioset_16k" "./fma"
+          set -o pipefail
+          python openwakeword/openwakeword/train.py --training_config tools/wakeword/lumos.yaml --train_model --convert_to_tflite 2>&1 | tee train.log
+      - name: Upload trained model and log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lumos-model
+          path: |
+            my_custom_model/lumos.onnx
+            my_custom_model/lumos.tflite
+            train.log
+          retention-days: 30
