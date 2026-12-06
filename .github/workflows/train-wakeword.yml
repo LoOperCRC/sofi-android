@@ -35,8 +35,8 @@ jobs:
           ls -la piper-sample-generator/models/
       - name: Install Python deps
         run: |
-          pip install --no-cache-dir torch torchaudio --index-url https://download.pytorch.org/whl/cpu
-          pip install --no-cache-dir piper-phonemize espeak-phonemizer webrtcvad tqdm pyyaml mutagen==1.47.0 torchinfo==1.8.0 torchmetrics==1.2.0 speechbrain==0.5.14 audiomentations==0.33.0 torch-audiomentations==0.11.0 acoustics==0.2.6 pronouncing==0.2.0 deep-phonemizer==0.0.19
+          pip install --no-cache-dir torch==2.0.1 torchaudio==2.0.2 --index-url https://download.pytorch.org/whl/cpu
+          pip install --no-cache-dir "numpy<2" piper-phonemize espeak-phonemizer webrtcvad tqdm pyyaml mutagen==1.47.0 torchinfo==1.8.0 torchmetrics==1.2.0 speechbrain==0.5.14 audiomentations==0.33.0 torch-audiomentations==0.11.0 acoustics==0.2.6 pronouncing==0.2.0 deep-phonemizer==0.0.19
           pip install --no-cache-dir -e ./openwakeword
       - name: Pre-generate Spanish clips
         env:
@@ -76,8 +76,8 @@ jobs:
           git clone --depth 1 https://github.com/dscripka/openwakeword
       - name: Install Python deps
         run: |
-          pip install --no-cache-dir torch torchaudio --index-url https://download.pytorch.org/whl/cpu
-          pip install --no-cache-dir tqdm pyyaml mutagen==1.47.0 torchinfo==1.8.0 torchmetrics==1.2.0 speechbrain==0.5.14 audiomentations==0.33.0 torch-audiomentations==0.11.0 acoustics==0.2.6 pronouncing==0.2.0 deep-phonemizer==0.0.19 datasets==2.14.6
+          pip install --no-cache-dir torch==2.0.1 torchaudio==2.0.2 --index-url https://download.pytorch.org/whl/cpu
+          pip install --no-cache-dir "numpy<2" tqdm pyyaml mutagen==1.47.0 torchinfo==1.8.0 torchmetrics==1.2.0 speechbrain==0.5.14 audiomentations==0.33.0 torch-audiomentations==0.11.0 acoustics==0.2.6 pronouncing==0.2.0 deep-phonemizer==0.0.19 datasets==2.14.6
           pip install --no-cache-dir -e ./openwakeword
       - name: Install ffmpeg
         run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
@@ -123,8 +123,8 @@ jobs:
           git clone --depth 1 https://github.com/dscripka/openwakeword
       - name: Install Python deps
         run: |
-          pip install --no-cache-dir torch torchaudio --index-url https://download.pytorch.org/whl/cpu
-          pip install --no-cache-dir tqdm pyyaml mutagen==1.47.0 torchinfo==1.8.0 torchmetrics==1.2.0 speechbrain==0.5.14 audiomentations==0.33.0 torch-audiomentations==0.11.0 acoustics==0.2.6 pronouncing==0.2.0 deep-phonemizer==0.0.19
+          pip install --no-cache-dir torch==2.0.1 torchaudio==2.0.2 --index-url https://download.pytorch.org/whl/cpu
+          pip install --no-cache-dir "numpy<2" tqdm pyyaml mutagen==1.47.0 torchinfo==1.8.0 torchmetrics==1.2.0 speechbrain==0.5.14 audiomentations==0.33.0 torch-audiomentations==0.11.0 acoustics==0.2.6 pronouncing==0.2.0 deep-phonemizer==0.0.19
           pip install --no-cache-dir -e ./openwakeword
           pip install --no-cache-dir tensorflow-cpu==2.8.1 tensorflow_probability==0.16.0 onnx_tf==1.10.0 onnx
       - name: Download negative training and validation features
