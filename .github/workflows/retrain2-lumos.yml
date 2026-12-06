@@ -1,0 +1,78 @@
+name: Retrain2 lumos (stricter positive filter)
+on:
+  workflow_dispatch:
+
+jobs:
+  train:
+    strategy:
+      fail-fast: false
+      matrix:
+        v: [A, B]
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+      - uses: actions/download-artifact@v4
+        with:
+          name: lumos-clips
+          path: my_custom_model/lumos/
+          run-id: 47680687504
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Clone repos
+        run: |
+          git clone --depth 1 https://github.com/dscripka/piper-sample-generator
+          git clone --depth 1 https://github.com/dscripka/openwakeword
+      - name: Patch pronouncing for OOV wake-word tokens
+        run: |
+          SP=$(python -c "import site; print(site.getsitepackages()[0])")
+          cp tools/wakeword/sitecustomize.py "$SP/sitecustomize.py"
+      - name: Install Python deps
+        run: |
+          pip install --no-cache-dir "numpy<2" torch==2.0.1 torchaudio==2.0.2 --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple
+          pip install --no-cache-dir "numpy<2" datasets==2.14.6 pyarrow==12.0.1 tqdm pyyaml mutagen==1.47.0 torchinfo==1.8.0 torchmetrics==1.2.0 speechbrain==0.5.14 audiomentations==0.33.0 torch-audiomentations==0.11.0 acoustics==0.2.6 pronouncing==0.2.0 deep-phonemizer==0.0.19 webrtcvad piper-phonemize espeak-phonemizer
+          pip install --no-cache-dir -e ./openwakeword
+          pip install --no-cache-dir tensorflow-cpu==2.8.1 tensorflow_probability==0.16.0 onnx_tf==1.10.0 onnx==1.13.1 protobuf==3.20.3
+          pip install --no-cache-dir "numpy==1.26.4"
+      - name: Download openwakeword feature models
+        run: |
+          mkdir -p openwakeword/openwakeword/resources/models
+          for f in melspectrogram.onnx melspectrogram.tflite embedding_model.onnx embedding_model.tflite; do
+            curl -sfL "https://github.com/dscripka/openWakeWord/releases/download/v0.5.1/$f" -o "openwakeword/openwakeword/resources/models/$f"
+          done
+      - name: Download negative training and validation features
+        run: |
+          python tools/wakeword/slice_npy.py --url 'https://huggingface.co/datasets/davidscripka/openwakeword_features/resolve/main/openwakeword_features_ACAV100M_2000_hrs_16bit.npy' --hours 600 --out openwakeword_features_ACAV100M_2000_hrs_16bit.npy
+          curl -sfL 'https://huggingface.co/datasets/davidscripka/openwakeword_features/resolve/main/validation_set_features.npy' -o validation_set_features.npy
+          ls -la *.npy
+      - name: Install ffmpeg and espeak
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg espeak-ng
+      - name: Download noise/background audio and room impulse responses
+        run: python tools/wakeword/download_aug_data.py
+      - name: Filter junk positive clips
+        run: python tools/wakeword/filter_clips_lumos.py
+      - name: Augment clips and compute features
+        run: |
+          set -o pipefail
+          python openwakeword/openwakeword/train.py --training_config tools/wakeword/lumos.yaml --augment_clips 2>&1 | tee augment.log
+      - name: Train model and convert to tflite
+        run: |
+          if [ "${{ matrix.v }}" = "B" ]; then
+            sed -i 's/layer_size: 64/layer_size: 128/; s/steps: 60000/steps: 80000/; s/max_negative_weight: 3000/max_negative_weight: 1500/' tools/wakeword/lumos.yaml
+          fi
+          grep -n 'layer_size\|steps\|weight\|positive\|adversarial' tools/wakeword/lumos.yaml
+          mkdir -p "./mit_rirs" "./audioset_16k" "./fma"
+          set -o pipefail
+          python openwakeword/openwakeword/train.py --training_config tools/wakeword/lumos.yaml --train_model --convert_to_tflite 2>&1 | tee train.log
+      - name: Upload trained model and log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lumos2-model-${{ matrix.v }}
+          path: |
+            my_custom_model/lumos.onnx
+            my_custom_model/lumos.tflite
+            train.log
+          retention-days: 30
