@@ -184,7 +184,7 @@ jobs:
           done
       - name: Download negative training and validation features
         run: |
-          python tools/wakeword/slice_npy.py --url 'https://huggingface.co/datasets/davidscripka/openwakeword_features/resolve/main/openwakeword_features_ACAV100M_2000_hrs_16bit.npy' --hours 300 --out openwakeword_features_ACAV100M_2000_hrs_16bit.npy
+          python tools/wakeword/slice_npy.py --url 'https://huggingface.co/datasets/davidscripka/openwakeword_features/resolve/main/openwakeword_features_ACAV100M_2000_hrs_16bit.npy' --hours 600 --out openwakeword_features_ACAV100M_2000_hrs_16bit.npy
           curl -sfL 'https://huggingface.co/datasets/davidscripka/openwakeword_features/resolve/main/validation_set_features.npy' -o validation_set_features.npy
           ls -la *.npy
       - name: Train model and convert to tflite
