@@ -150,3 +150,59 @@ skills:
         captures:
           - id: time
             type: string
+
+  - id: sofi_web
+    specificity: high
+    sentences:
+      - id: codi
+      - id: panel
+
+  - id: sofi_whatsapp
+    specificity: high
+    sentences:
+      - id: contact
+        captures:
+          - id: who
+            type: string
+
+  - id: sofi_note
+    specificity: high
+    sentences:
+      - id: add
+        captures:
+          - id: text
+            type: string
+      - id: read
+
+  - id: sofi_reminder
+    specificity: high
+    sentences:
+      - id: set
+        captures:
+          - id: duration
+            type: duration
+          - id: what
+            type: string
+
+  - id: sofi_currency
+    specificity: high
+    sentences:
+      - id: to_colones
+        captures:
+          - id: amount
+            type: string
+      - id: to_dollars
+        captures:
+          - id: amount
+            type: string
+
+  - id: sofi_device
+    specificity: high
+    sentences:
+      - id: battery
+      - id: notifications
+
+  - id: sofi_location
+    specificity: high
+    sentences:
+      - id: where

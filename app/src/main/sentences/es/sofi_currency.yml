@@ -1,0 +1,6 @@
+to_colones:
+  - cuantos colones son|es|equivalen|valen|serian .amount. dolares|dolar|usd
+  - cuanto es|son|valen .amount. dolares|dolar|usd en colones
+to_dollars:
+  - cuantos dolares son|es|equivalen|valen|serian .amount. colones|colon|crc
+  - cuanto es|son|valen .amount. colones|colon en dolares

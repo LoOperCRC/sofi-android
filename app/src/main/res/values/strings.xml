@@ -118,6 +118,7 @@
     <string name="pref_stt_play_sound_alarm">Alarm channel</string>
     <string name="pref_stt_play_sound_media">Default/media channel</string>
     <string name="pref_stt_play_sound_none">Do not play sound</string>
+    <string name="perm_location">your location</string>
     <string name="perm_read_contacts">read your contacts</string>
     <string name="perm_call_phone">directly call phone numbers</string>
     <string name="settings_description_with_value">%1$s — %2$s</string>

@@ -37,7 +37,7 @@ import java.time.Instant
 import javax.inject.Inject
 
 @AndroidEntryPoint
-class MainActivity : BaseActivity() {
+open class MainActivity : BaseActivity() {
 
     @Inject
     lateinit var skillEvaluator: SkillEvaluator
@@ -147,17 +147,45 @@ class MainActivity : BaseActivity() {
                 .collect { sttInputDevice.tryLoad(null) }
         }
 
+        maybeAskOverlayPermission()
+
         composeSetContent {
-            Surface(
-                modifier = Modifier.fillMaxSize(),
-                color = MaterialTheme.colorScheme.background
+            RootContent()
+        }
+    }
+
+    @androidx.compose.runtime.Composable
+    protected open fun RootContent() {
+        Surface(
+            modifier = Modifier.fillMaxSize(),
+            color = MaterialTheme.colorScheme.background
+        ) {
+            Box(
+                modifier = Modifier.safeDrawingPadding()
             ) {
-                Box(
-                    modifier = Modifier.safeDrawingPadding()
-                ) {
-                    Navigation()
-                }
+                Navigation()
             }
+        }
+    }
+
+    /** Sofi: pide una vez (max 3 veces) "Mostrar sobre otras apps" para la hoja de asistente. */
+    private fun maybeAskOverlayPermission() {
+        if (this is SheetActivity || intent?.action == ACTION_WAKE_WORD) return
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return
+        if (android.provider.Settings.canDrawOverlays(this)) return
+        val prefs = getSharedPreferences("sofi_prefs", MODE_PRIVATE)
+        val asked = prefs.getInt("overlay_asked", 0)
+        if (asked >= 3) return
+        prefs.edit().putInt("overlay_asked", asked + 1).apply()
+        try {
+            startActivity(
+                Intent(
+                    android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                    android.net.Uri.parse("package:$packageName")
+                )
+            )
+        } catch (e: Exception) {
+            Log.w(TAG, "Cannot open overlay permission screen", e)
         }
     }
 

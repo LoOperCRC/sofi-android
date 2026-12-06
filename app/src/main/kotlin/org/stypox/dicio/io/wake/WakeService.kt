@@ -224,7 +224,7 @@ class WakeService : Service() {
     private fun onWakeWordDetected() {
         Log.d(TAG, "Wake word detected")
 
-        val intent = Intent(this, MainActivity::class.java)
+        val intent = Intent(this, org.stypox.dicio.SheetActivity::class.java)
         intent.setAction(ACTION_WAKE_WORD)
         intent.setFlags(FLAG_ACTIVITY_NEW_TASK)
 
@@ -236,7 +236,8 @@ class WakeService : Service() {
         handler.removeCallbacks(releaseSttResourcesRunnable)
         handler.postDelayed(releaseSttResourcesRunnable, RELEASE_STT_RESOURCES_MILLIS)
 
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || MainActivity.isInForeground > 0) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || MainActivity.isInForeground > 0 ||
+            android.provider.Settings.canDrawOverlays(this)) {
             // start the activity directly on versions prior to Android 10,
             // or if the MainActivity is already running in the foreground
             startActivity(intent)

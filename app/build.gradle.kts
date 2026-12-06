@@ -181,6 +181,7 @@ dependencies {
     // Vosk
     implementation(libs.jna) { artifact { type = "aar" } }
     implementation(libs.vosk.android)
+    implementation(files("libs/sherpa-arm64.aar")) // Sofi: TTS Piper offline (sherpa-onnx 1.13.8)
 
     // LiteRT / Tensorflow Lite
     implementation(libs.litert)

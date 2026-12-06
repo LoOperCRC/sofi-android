@@ -22,6 +22,10 @@ val PERMISSION_READ_CONTACTS = Permission.NormalPermission(
     name = R.string.perm_read_contacts,
     id = Manifest.permission.READ_CONTACTS,
 )
+val PERMISSION_COARSE_LOCATION = Permission.NormalPermission(
+    name = R.string.perm_location,
+    id = Manifest.permission.ACCESS_COARSE_LOCATION,
+)
 val PERMISSION_CALL_PHONE = Permission.NormalPermission(
     name = R.string.perm_call_phone,
     id = Manifest.permission.CALL_PHONE,

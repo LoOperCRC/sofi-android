@@ -1,0 +1,5 @@
+add:
+  - anota|anotar|apunta|apuntar .text.
+  - toma|tomar|guarda|guardar|crea|crear una? nota|apunte (que|de|sobre)? .text.
+read:
+  - lee|leer|dime|dame|muestra|mostrar mis|las? notas|apuntes|anotaciones

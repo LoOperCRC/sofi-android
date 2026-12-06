@@ -1,0 +1,7 @@
+battery:
+  - como esta|va|anda la? bateria
+  - cuanta bateria|carga me? queda|tengo
+  - nivel de? bateria
+notifications:
+  - abre|abrir|muestra|mostrar|revisa|revisar mis|las? notificaciones
+  - tengo|hay notificaciones
