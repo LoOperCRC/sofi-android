@@ -33,6 +33,10 @@ jobs:
           git clone --depth 1 https://github.com/dscripka/openwakeword
           curl -sfL 'https://github.com/rhasspy/piper-sample-generator/releases/download/v1.0.0/en-us-libritts-high.pt' -o piper-sample-generator/models/en-us-libritts-high.pt
           ls -la piper-sample-generator/models/
+      - name: Patch pronouncing for OOV wake-word tokens
+        run: |
+          SP=$(python -c "import site; print(site.getsitepackages()[0])")
+          cp tools/wakeword/sitecustomize.py "$SP/sitecustomize.py"
       - name: Install Python deps
         run: |
           pip install --no-cache-dir "numpy<2" torch==2.0.1 torchaudio==2.0.2 --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple
@@ -76,6 +80,10 @@ jobs:
         run: |
           git clone --depth 1 https://github.com/dscripka/piper-sample-generator
           git clone --depth 1 https://github.com/dscripka/openwakeword
+      - name: Patch pronouncing for OOV wake-word tokens
+        run: |
+          SP=$(python -c "import site; print(site.getsitepackages()[0])")
+          cp tools/wakeword/sitecustomize.py "$SP/sitecustomize.py"
       - name: Install Python deps
         run: |
           pip install --no-cache-dir "numpy<2" torch==2.0.1 torchaudio==2.0.2 --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple
@@ -124,6 +132,10 @@ jobs:
         run: |
           git clone --depth 1 https://github.com/dscripka/piper-sample-generator
           git clone --depth 1 https://github.com/dscripka/openwakeword
+      - name: Patch pronouncing for OOV wake-word tokens
+        run: |
+          SP=$(python -c "import site; print(site.getsitepackages()[0])")
+          cp tools/wakeword/sitecustomize.py "$SP/sitecustomize.py"
       - name: Install Python deps
         run: |
           pip install --no-cache-dir "numpy<2" torch==2.0.1 torchaudio==2.0.2 --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple
