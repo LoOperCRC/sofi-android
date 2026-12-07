@@ -33,7 +33,7 @@ android {
         applicationId = "com.sofi.dicio"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 24
+        versionCode = 25
         versionName = "4.2"
         testInstrumentationRunner = "org.stypox.dicio.CustomTestRunner"
 
