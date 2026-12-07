@@ -121,6 +121,32 @@ private fun MainSettingsScreen(
             )
         }
 
+        item {
+            val ctx = androidx.compose.ui.platform.LocalContext.current
+            SettingsItem(
+                title = "Usar Sofi con el botón de apagado",
+                icon = Icons.Default.Extension,
+                description = "Abre los ajustes para elegir Sofi como asistente digital",
+                modifier = Modifier.clickable {
+                    val actions = listOf(
+                        "android.settings.VOICE_INPUT_SETTINGS",
+                        android.provider.Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS,
+                        android.provider.Settings.ACTION_SETTINGS,
+                    )
+                    for (action in actions) {
+                        try {
+                            ctx.startActivity(
+                                android.content.Intent(action)
+                                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                            )
+                            break
+                        } catch (_: Throwable) {
+                        }
+                    }
+                }
+            )
+        }
+
         /* INPUT AND OUTPUT METHODS */
         item { SettingsCategoryTitle(stringResource(R.string.pref_io)) }
         item {

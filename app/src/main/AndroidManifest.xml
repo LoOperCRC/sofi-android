@@ -71,6 +71,24 @@
             android:name=".error.ErrorActivity"
             android:exported="false" />
 
+        <service
+            android:name=".io.assist.SofiVoiceInteractionService"
+            android:exported="true"
+            android:label="Sofi"
+            android:permission="android.permission.BIND_VOICE_INTERACTION">
+            <meta-data
+                android:name="android.voice_interaction"
+                android:resource="@xml/sofi_voice_interaction" />
+            <intent-filter>
+                <action android:name="android.service.voice.VoiceInteractionService" />
+            </intent-filter>
+        </service>
+
+        <service
+            android:name=".io.assist.SofiVoiceInteractionSessionService"
+            android:exported="true"
+            android:permission="android.permission.BIND_VOICE_INTERACTION" />
+
         <activity
             android:name=".io.wake.SofiPillActivity"
             android:taskAffinity=""

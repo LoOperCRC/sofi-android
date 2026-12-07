@@ -66,6 +66,7 @@ class SofiPillActivity : BaseActivity() {
         WakeService.cancelTriggeredNotification(this)
 
         val initialCount = countAnswers()
+        startAssistListeningIfNeeded(intent)
 
         composeSetContent {
             val log by skillEvaluator.state.collectAsState()
@@ -140,6 +141,14 @@ class SofiPillActivity : BaseActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        startAssistListeningIfNeeded(intent)
+    }
+
+    private fun startAssistListeningIfNeeded(intent: Intent?) {
+        // when opened by the assistant (power button), the wake word did not start the STT
+        if (intent?.action == Intent.ACTION_ASSIST) {
+            sttInputDevice.tryLoad(skillEvaluator::processInputEvent)
+        }
     }
 }
 
