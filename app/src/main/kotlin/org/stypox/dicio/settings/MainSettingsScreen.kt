@@ -150,7 +150,7 @@ private fun MainSettingsScreen(
         item {
             val ctx = androidx.compose.ui.platform.LocalContext.current
             val prefs = ctx.getSharedPreferences("sofi_prefs", android.content.Context.MODE_PRIVATE)
-            var piperOn by androidx.compose.runtime.remember {
+            val piperOn = androidx.compose.runtime.remember {
                 androidx.compose.runtime.mutableStateOf(prefs.getBoolean("piper_on", true))
             }
             SettingsItem(
@@ -159,12 +159,12 @@ private fun MainSettingsScreen(
                 description = "Activada: voz Daniela (descarga 125 MB la primera vez). " +
                     "Apagada: voz del teléfono. Cerrá y abrí Sofi para aplicar.",
                 modifier = Modifier.clickable {
-                    piperOn = !piperOn
-                    prefs.edit().putBoolean("piper_on", piperOn).apply()
+                    piperOn.value = !piperOn.value
+                    prefs.edit().putBoolean("piper_on", piperOn.value).apply()
                 },
                 content = {
                     androidx.compose.material3.Switch(
-                        checked = piperOn,
+                        checked = piperOn.value,
                         onCheckedChange = null,
                     )
                 },
