@@ -234,7 +234,10 @@ class WakeService : Service() {
 
         // Start listening and pass STT events to the skill evaluator.
         // Note that this works even if the MainActivity is opened later!
-        sttInputDevice.tryLoad(skillEvaluator::processInputEvent)
+        // Wait a bit before listening, so that the tail of "hey Sofi" is not fed to the STT
+        // (when the model is already loaded it would start listening at once and hear the wake
+        // word itself, answering "no te entendi" right away).
+        handler.postDelayed({ sttInputDevice.tryLoad(skillEvaluator::processInputEvent) }, 700)
 
         // Unload the STT after a while because it would be using RAM uselessly
         handler.removeCallbacks(releaseSttResourcesRunnable)

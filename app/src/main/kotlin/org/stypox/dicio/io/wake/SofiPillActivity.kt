@@ -30,6 +30,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -57,6 +59,8 @@ class SofiPillActivity : BaseActivity() {
     @Inject
     lateinit var skillContext: SkillContextInternal
 
+    private var initialCount by mutableIntStateOf(0)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
@@ -65,7 +69,7 @@ class SofiPillActivity : BaseActivity() {
         }
         WakeService.cancelTriggeredNotification(this)
 
-        val initialCount = countAnswers()
+        initialCount = countAnswers()
         startAssistListeningIfNeeded(intent)
 
         composeSetContent {
@@ -141,6 +145,8 @@ class SofiPillActivity : BaseActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        // new activation while the pill is open: show "listening" again instead of the old answer
+        initialCount = countAnswers()
         startAssistListeningIfNeeded(intent)
     }
 
