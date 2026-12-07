@@ -224,7 +224,11 @@ class WakeService : Service() {
     private fun onWakeWordDetected() {
         Log.d(TAG, "Wake word detected")
 
-        val intent = Intent(this, MainActivity::class.java)
+        val intent = Intent(
+            this,
+            if (MainActivity.isInForeground > 0) MainActivity::class.java
+            else SofiPillActivity::class.java,
+        )
         intent.setAction(ACTION_WAKE_WORD)
         intent.setFlags(FLAG_ACTIVITY_NEW_TASK)
 

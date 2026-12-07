@@ -72,6 +72,15 @@
             android:exported="false" />
 
         <activity
+            android:name=".io.wake.SofiPillActivity"
+            android:taskAffinity=""
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:showOnLockScreen="true"
+            android:theme="@style/SttPopupTheme" />
+
+        <activity
             android:name=".io.input.stt_popup.SttPopupActivity"
             android:taskAffinity=""
             android:excludeFromRecents="true"
