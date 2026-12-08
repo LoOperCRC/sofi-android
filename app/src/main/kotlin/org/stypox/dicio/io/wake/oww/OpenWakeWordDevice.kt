@@ -13,6 +13,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import org.stypox.dicio.io.wake.WakeDevice
+import org.stypox.dicio.io.wake.WakeDiagnostics
 import org.stypox.dicio.io.wake.WakeState
 import org.stypox.dicio.ui.util.Progress
 import org.stypox.dicio.util.FileToDownload
@@ -107,7 +108,9 @@ class OpenWakeWordDevice(
             audio[i] = audio16bitPcm[i].toFloat() // raw int16 scale, same as training pipeline
         }
 
-        return model!!.processFrame(audio) > 0.9f
+        val score = model!!.processFrame(audio)
+        WakeDiagnostics.noteScore(appContext, score)
+        return score > WakeDiagnostics.threshold(appContext)
     }
 
     override fun frameSize(): Int {

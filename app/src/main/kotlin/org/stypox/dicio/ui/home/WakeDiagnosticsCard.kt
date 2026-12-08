@@ -1,0 +1,148 @@
+package org.stypox.dicio.ui.home
+
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import org.stypox.dicio.R
+import org.stypox.dicio.io.wake.WakeDiagnostics
+import org.stypox.dicio.io.wake.WakeState
+
+/**
+ * Card shown on the home screen with live wake word diagnostics: whether the service is
+ * listening, the score of the audio being heard right now, the highest score reached without
+ * a detection, how many times the wake word was detected, and a slider to adjust the
+ * detection threshold.
+ */
+@Composable
+fun WakeDiagnosticsCard(wakeState: WakeState) {
+    val context = LocalContext.current
+    LaunchedEffect(Unit) { WakeDiagnostics.ensureLoaded(context) }
+
+    val score by WakeDiagnostics.lastScore.collectAsState()
+    val peak by WakeDiagnostics.lastPeakScore.collectAsState()
+    val count by WakeDiagnostics.detectionCount.collectAsState()
+    var threshold by remember { mutableFloatStateOf(WakeDiagnostics.threshold(context)) }
+
+    MessageCard(containerColor = MaterialTheme.colorScheme.tertiaryContainer) {
+        Spacer(modifier = Modifier.height(16.dp))
+
+        Text(
+            text = stringResource(R.string.wake_diag_title),
+            style = MaterialTheme.typography.headlineSmall,
+            textAlign = TextAlign.Center,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp),
+        )
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        Text(
+            text = when (wakeState) {
+                WakeState.NoMicOrNotificationPermission ->
+                    stringResource(R.string.wake_diag_state_no_permission)
+                WakeState.NotDownloaded ->
+                    stringResource(R.string.wake_diag_state_not_downloaded)
+                is WakeState.Downloading ->
+                    stringResource(R.string.wake_diag_state_downloading)
+                is WakeState.ErrorDownloading ->
+                    stringResource(R.string.wake_word_error_downloading)
+                WakeState.NotLoaded ->
+                    stringResource(R.string.wake_diag_state_stopped)
+                WakeState.Loading ->
+                    stringResource(R.string.wake_diag_state_loading)
+                is WakeState.ErrorLoading ->
+                    stringResource(R.string.wake_word_error_loading)
+                WakeState.Loaded ->
+                    stringResource(R.string.wake_diag_state_listening)
+            },
+            style = MaterialTheme.typography.bodyLarge,
+            textAlign = TextAlign.Center,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp),
+        )
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        Text(
+            text = stringResource(R.string.wake_diag_score_now, score),
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier.padding(horizontal = 16.dp),
+        )
+        LinearProgressIndicator(
+            progress = { score.coerceIn(0f, 1f) },
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp),
+        )
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        Text(
+            text = stringResource(R.string.wake_diag_peak, peak),
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier.padding(horizontal = 16.dp),
+        )
+
+        Spacer(modifier = Modifier.height(4.dp))
+
+        Text(
+            text = stringResource(R.string.wake_diag_count, count),
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier.padding(horizontal = 16.dp),
+        )
+
+        TextButton(
+            onClick = { WakeDiagnostics.reset(context) },
+            modifier = Modifier.padding(horizontal = 8.dp),
+        ) {
+            Text(text = stringResource(R.string.wake_diag_reset))
+        }
+
+        Spacer(modifier = Modifier.height(4.dp))
+
+        Text(
+            text = stringResource(R.string.wake_diag_threshold_label, threshold),
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier.padding(horizontal = 16.dp),
+        )
+        Slider(
+            value = threshold,
+            onValueChange = {
+                threshold = it
+                WakeDiagnostics.setThreshold(context, it)
+            },
+            valueRange = 0.05f..0.95f,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp),
+        )
+        Text(
+            text = stringResource(R.string.wake_diag_threshold_hint),
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.padding(horizontal = 16.dp),
+        )
+
+        Spacer(modifier = Modifier.height(16.dp))
+    }
+}

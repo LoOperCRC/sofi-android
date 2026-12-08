@@ -281,4 +281,17 @@
     <string name="about_contributing_description">Sofi es desarrollado por voluntarios alrededor de todo el mundo. ¡Puede ayudar contribuyendo también mejoras de código, traducciones e incluso habilidades nuevas!</string>
     <string name="about_privacy_title">Normativa de privacidad</string>
     <string name="about_privacy_description">Sofi se conecta a servicios externos sólo cuando se espera que una habilidad lo haga, o para descargar modelos de aprendizaje automático durante la configuración. Todo el procesamiento del habla se realiza localmente en el dispositivo, y la mayoría de las habilidades se pueden utilizar fuera de línea.</string>
+    <string name="wake_diag_title">Diagnóstico de «Hey Sofi»</string>
+    <string name="wake_diag_state_listening">Servicio ACTIVO: el micrófono está escuchando</string>
+    <string name="wake_diag_state_loading">Cargando el modelo de voz…</string>
+    <string name="wake_diag_state_stopped">Servicio DETENIDO: no te está escuchando</string>
+    <string name="wake_diag_state_not_downloaded">Modelo de voz no descargado</string>
+    <string name="wake_diag_state_downloading">Descargando el modelo de voz…</string>
+    <string name="wake_diag_state_no_permission">Falta el permiso de micrófono o de notificaciones</string>
+    <string name="wake_diag_score_now">Puntaje ahora: %1$.2f</string>
+    <string name="wake_diag_peak">Puntaje más alto sin detectar: %1$.2f</string>
+    <string name="wake_diag_count">Veces que te oyó: %1$d</string>
+    <string name="wake_diag_reset">Poner en cero</string>
+    <string name="wake_diag_threshold_label">Sensibilidad: %1$.2f</string>
+    <string name="wake_diag_threshold_hint">Más bajo te oye más fácil; más alto evita activaciones falsas.</string>
 </resources>

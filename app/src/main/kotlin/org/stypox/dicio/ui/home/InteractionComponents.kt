@@ -98,6 +98,7 @@ fun InteractionList(
                     onWakeDownload = onWakeDownload,
                     onWakeDisable = onWakeDisable,
                 )
+                WakeDiagnosticsCard(wakeState = wakeState)
             }
         }
 

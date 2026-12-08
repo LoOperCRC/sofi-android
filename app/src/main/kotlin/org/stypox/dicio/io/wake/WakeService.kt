@@ -223,6 +223,7 @@ class WakeService : Service() {
 
     private fun onWakeWordDetected() {
         Log.d(TAG, "Wake word detected")
+        WakeDiagnostics.noteDetection(this)
 
         val intent = Intent(
             this,
