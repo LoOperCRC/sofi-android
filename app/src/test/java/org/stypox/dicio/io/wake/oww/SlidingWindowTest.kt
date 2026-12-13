@@ -54,7 +54,7 @@ class SlidingWindowTest : StringSpec({
             true
         }
         threw shouldBe true
-        window.pushes shouldBe 0
+        window.pushed shouldBe 0
         window.isFull shouldNotBe true
     }
 })
