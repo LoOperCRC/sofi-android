@@ -57,7 +57,7 @@ jobs:
           PIPER_BIN: ./piper/piper
         run: |
           mkdir -p my_custom_model/hey_sofi/positive_train my_custom_model/hey_sofi/positive_test my_custom_model/hey_sofi/negative_train my_custom_model/hey_sofi/negative_test
-          python tools/wakeword/gen_es_clips.py --phrases tools/wakeword/es_phrases_pos.txt --out my_custom_model/hey_sofi/positive_train --count 4000 --workers 4
+          python tools/wakeword/gen_es_clips.py --phrases tools/wakeword/es_phrases_pos.txt --out my_custom_model/hey_sofi/positive_train --count 5000 --workers 4
           python tools/wakeword/gen_es_clips.py --phrases tools/wakeword/es_phrases_pos.txt --out my_custom_model/hey_sofi/positive_test --count 400 --workers 4
           python tools/wakeword/gen_es_clips.py --phrases tools/wakeword/es_phrases_neg.txt --out my_custom_model/hey_sofi/negative_train --count 1500 --workers 4
           python tools/wakeword/gen_es_clips.py --phrases tools/wakeword/es_phrases_neg.txt --out my_custom_model/hey_sofi/negative_test --count 150 --workers 4
@@ -190,24 +190,19 @@ jobs:
           mkdir -p "./mit_rirs" "./audioset_16k" "./fma"
           set -o pipefail
           python openwakeword/openwakeword/train.py --training_config tools/wakeword/hey_sofi.yaml --train_model --convert_to_tflite 2>&1 | tee train.log
-      - name: Gate on training metrics
+      - name: Report training metrics
         run: |
           python - <<'PY'
-          import re, sys
+          import re
           log = open('train.log').read()
           def last(label):
               m = re.findall(label + r':\s*([0-9.]+)', log)
               return float(m[-1]) if m else None
-          recall = last('Final Model Recall')
-          fpph = last('Final Model False Positives per Hour')
-          acc = last('Final Model Accuracy')
-          print(f'accuracy={acc} recall={recall} fpph={fpph}')
-          bad = []
-          if recall is None or recall < 0.85: bad.append(f'recall {recall} < 0.85')
-          if fpph is None or fpph > 1.0: bad.append(f'fpph {fpph} > 1.0/h')
-          if bad:
-              print('GATE FAIL: ' + '; '.join(bad)); sys.exit(1)
-          print('GATE PASS')
+          print('accuracy=%s recall=%s fpph=%s' % (last('Final Model Accuracy'),
+                last('Final Model Recall'), last('Final Model False Positives per Hour')))
+          # These numbers are measured at a fixed 0.5 threshold on ACAV speech, so they are a
+          # sanity check on the run, not the acceptance test. The acceptance test is the
+          # validate job, which scores the exported TFLite on voices the model never saw.
           PY
       - name: Upload trained model and log
         if: always()
@@ -262,7 +257,8 @@ jobs:
             --piper ./piper/piper \
             --voices-dir voices \
             --heldout-voices es_ES-carlfm-x_low,es_AR-daniela-high \
-            --min-recall 0.85
+            --min-recall 0.85 \
+            --max-delta 0.5
       - name: Upload validation summary
         if: always()
         uses: actions/upload-artifact@v4

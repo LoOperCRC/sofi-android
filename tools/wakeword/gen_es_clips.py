@@ -14,7 +14,7 @@ import argparse, os, random, subprocess, sys, uuid
 from concurrent.futures import ThreadPoolExecutor
 
 PIPER = os.environ.get("PIPER_BIN", "./piper/piper")
-SPEEDS = [0.85, 1.0, 1.15, 1.3]
+SPEEDS = [0.7, 0.8, 0.9, 1.0, 1.15, 1.3]
 
 
 def voices_in(d):
