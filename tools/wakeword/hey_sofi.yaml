@@ -1,9 +1,10 @@
 # Config del modelo "hey sofi" para openWakeWord.
-# Cambios respecto a la v1 (la que se entregó el 6 dic y nunca detectó nada):
-#  - 12000 muestras en vez de 4000, con 8 voces Piper en español y 4 velocidades por voz.
-#  - 3 rondas de aumentación (RIR + ruido + música) en vez de 2.
-#  - Metas de early stopping explícitas: recall 0.9 y como mucho 0.2 falsos positivos por hora.
-#  - Negativos propios más duros ("sofi", "sofía", "hola sofía", "en sofía"...).
+#
+# v1 (la del 6 dic) salió con recall 0,475 y 12,65 falsos positivos por hora y nadie miró el
+# número. v2 mejoró a 0,677/36,7 y aun así fallaba en habla rápida. Esta v3 vuelve a la receta
+# oficial de openWakeWord (capa 32, 50-60k pasos, peso máximo de negativos 1500) con muchos más
+# datos y mucha más variedad de timbre, y se acepta solo si pasa tools/wakeword/validate_model.py
+# sobre voces que el modelo no vio.
 model_name: "hey_sofi"
 target_phrase:
   - "hey sofi"
@@ -16,8 +17,6 @@ custom_negative_phrases:
   - "sofía"
   - "hola sofi"
   - "hola sofía"
-  - "oye sofi"
-  - "oye sofía"
   - "hey sophie"
   - "hey sony"
   - "hey sofa"
@@ -26,9 +25,10 @@ custom_negative_phrases:
   - "con sofía"
   - "en sofía"
   - "sofía nos vemos"
-n_samples: 8000
-n_samples_val: 800
-tts_batch_size: 16
+  - "sofi lópez"
+n_samples: 20000
+n_samples_val: 2000
+tts_batch_size: 50
 augmentation_batch_size: 16
 piper_sample_generator_path: "./piper-sample-generator"
 output_dir: "./my_custom_model"
@@ -41,7 +41,7 @@ background_paths_duplication_rate:
   - 1
   - 1
 false_positive_validation_data_path: "./validation_set_features.npy"
-augmentation_rounds: 2
+augmentation_rounds: 1
 feature_data_files:
   "ACAV100M_sample": "./openwakeword_features_ACAV100M_2000_hrs_16bit.npy"
 batch_n_per_class:
@@ -49,9 +49,7 @@ batch_n_per_class:
   "adversarial_negative": 50
   "positive": 50
 model_type: "dnn"
-layer_size: 96
-steps: 100000
-max_negative_weight: 4000
-target_accuracy: 0.9
-target_recall: 0.9
+layer_size: 32
+steps: 60000
+max_negative_weight: 1500
 target_false_positives_per_hour: 0.2

@@ -57,8 +57,10 @@ jobs:
           PIPER_BIN: ./piper/piper
         run: |
           mkdir -p my_custom_model/hey_sofi/positive_train my_custom_model/hey_sofi/positive_test my_custom_model/hey_sofi/negative_train my_custom_model/hey_sofi/negative_test
-          python tools/wakeword/gen_es_clips.py --phrases tools/wakeword/es_phrases_pos.txt --out my_custom_model/hey_sofi/positive_train --count 5000 --workers 4
+          python tools/wakeword/gen_es_clips.py --phrases tools/wakeword/es_phrases_pos.txt --out my_custom_model/hey_sofi/positive_train --count 6000 --workers 4
+          python tools/wakeword/gen_es_clips.py --phrases tools/wakeword/es_phrases_pos.txt --out my_custom_model/hey_sofi/positive_train --count 3000 --workers 4 --engine espeak
           python tools/wakeword/gen_es_clips.py --phrases tools/wakeword/es_phrases_pos.txt --out my_custom_model/hey_sofi/positive_test --count 400 --workers 4
+          python tools/wakeword/gen_es_clips.py --phrases tools/wakeword/es_phrases_pos.txt --out my_custom_model/hey_sofi/positive_test --count 200 --workers 4 --engine espeak
           python tools/wakeword/gen_es_clips.py --phrases tools/wakeword/es_phrases_neg.txt --out my_custom_model/hey_sofi/negative_train --count 1500 --workers 4
           python tools/wakeword/gen_es_clips.py --phrases tools/wakeword/es_phrases_neg.txt --out my_custom_model/hey_sofi/negative_test --count 150 --workers 4
       - name: Generate English clips (top-up with openwakeword train.py)
