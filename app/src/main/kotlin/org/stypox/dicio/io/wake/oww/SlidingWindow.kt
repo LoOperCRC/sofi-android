@@ -26,7 +26,12 @@ class SlidingWindow(val size: Int, val frameLength: Int, val step: Int) {
         }
         require(step in 1..size) { "step $step does not fit in a window of $size" }
         for (frame in newFrames) {
-            System.arraycopy(frames, 1, frames, 0, size - 1)
+            // Copy the values, not the array references: shifting references leaves the same
+            // FloatArray reachable from several slots, and writing the new frame then changes
+            // every slot that shares it.
+            for (i in 0 until size - 1) {
+                frames[i + 1].copyInto(frames[i])
+            }
             frame.copyInto(frames[size - 1])
             pushed++
         }
