@@ -33,7 +33,10 @@ class TextFallbackSkill(correspondingSkillInfo: SkillInfo) :
     }
 
     companion object {
-        /** Sofi's own WhatsApp Business line. */
-        const val SOFI_WHATSAPP = "+50663803513"
+        /**
+         * The WhatsApp line Leo actually writes to Instinct on, in wa.me format (no plus sign).
+         * Main confirmed it on Dec 12: the +506 6380 3513 chip is not in use yet.
+         */
+        const val SOFI_WHATSAPP = "16508702892"
     }
 }

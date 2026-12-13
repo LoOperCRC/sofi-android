@@ -292,6 +292,16 @@ class WakeService : Service() {
                 NotificationManager.IMPORTANCE_HIGH
             )
             channel.description = getString(R.string.wake_service_triggered_notification_summary)
+            // "Operación cama" turns on Do Not Disturb. Without this the wake word would be
+            // silently swallowed exactly when the phone is locked, so let this one notification
+            // through when the app has the Do Not Disturb permission.
+            try {
+                if (notificationManager.isNotificationPolicyAccessGranted) {
+                    channel.setBypassDnd(true)
+                }
+            } catch (_: Throwable) {
+                // no permission: the notification stays a normal one
+            }
             notificationManager.createNotificationChannel(channel)
 
             val pendingIntent = PendingIntent.getActivity(
