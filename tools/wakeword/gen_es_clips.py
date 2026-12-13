@@ -1,38 +1,55 @@
 #!/usr/bin/env python3
 """Generate Spanish-accented wake-word clips with the piper CLI.
 
-One piper invocation per clip, parallelized, with randomized prosody
-(noise-scale / length-scale / noise-w) per clip. Output: 16 kHz mono
-16-bit wavs with uuid names in the target directory.
+Coverage is deterministic: every combination of phrase x voice x speed is used
+round-robin, and multi-speaker voices rotate through their speakers. That keeps
+the positive set balanced instead of letting one voice or one speaking rate
+dominate (the v1 model only had 5 voices and a single speed, and it failed on
+slow speech).
+
+Voices are every *.onnx found in --voices-dir, minus --exclude. Output: 16 kHz
+mono 16-bit wavs with uuid names in the target directory.
 """
 import argparse, os, random, subprocess, sys, uuid
 from concurrent.futures import ThreadPoolExecutor
 
 PIPER = os.environ.get("PIPER_BIN", "./piper/piper")
-VOICES = {
-    "es_MX-claude-high":    "voices/es_MX-claude-high.onnx",
-    "es_MX-ald-medium":     "voices/es_MX-ald-medium.onnx",
-    "es_ES-davefx-medium":  "voices/es_ES-davefx-medium.onnx",
-    "es_ES-mls_9972-low":   "voices/es_ES-mls_9972-low.onnx",
-    "es_ES-mls_10246-low":  "voices/es_ES-mls_10246-low.onnx",
-}
+SPEEDS = [0.85, 1.0, 1.15, 1.3]
+
+
+def voices_in(d):
+    out = []
+    for f in sorted(os.listdir(d)):
+        if f.endswith(".onnx") and os.path.exists(os.path.join(d, f + ".json")):
+            out.append(os.path.join(d, f))
+    return out
+
+
+def num_speakers(model):
+    import json
+    try:
+        with open(model + ".json") as f:
+            return int(json.load(f).get("num_speakers", 1) or 1)
+    except Exception:
+        return 1
+
 
 def gen_one(args):
-    phrase, model, out_path, tmp_dir = args
+    phrase, model, speaker, length, out_path, tmp_dir = args
     noise = round(random.uniform(0.5, 0.9), 3)
-    length = round(random.choice([0.75, 0.9, 1.0, 1.1, 1.25]), 3)
     noise_w = round(random.uniform(0.6, 1.0), 3)
     raw = os.path.join(tmp_dir, uuid.uuid4().hex + ".wav")
     try:
         with open(raw + ".txt", "w") as f:
             f.write(phrase)
+        cmd = [PIPER, "--model", model, "--config", model + ".json",
+               "--output_file", raw, "--noise-scale", str(noise),
+               "--length-scale", str(length), "--noise-w", str(noise_w),
+               "--sentence-silence", "0.05"]
+        if speaker is not None:
+            cmd += ["--speaker", str(speaker)]
         with open(raw + ".txt", "rb") as stdin:
-            subprocess.run(
-                [PIPER, "--model", model, "--config", model + ".json",
-                 "--output_file", raw, "--noise-scale", str(noise),
-                 "--length-scale", str(length), "--noise-w", str(noise_w),
-                 "--sentence-silence", "0.05"],
-                stdin=stdin, check=True, capture_output=True, timeout=120)
+            subprocess.run(cmd, stdin=stdin, check=True, capture_output=True, timeout=120)
         subprocess.run(
             ["ffmpeg", "-y", "-loglevel", "error", "-i", raw,
              "-ar", "16000", "-ac", "1", "-sample_fmt", "s16", out_path],
@@ -46,11 +63,14 @@ def gen_one(args):
             if os.path.exists(p):
                 os.remove(p)
 
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--phrases", required=True, help="file with phrases, one per line")
     ap.add_argument("--out", required=True)
     ap.add_argument("--count", type=int, required=True)
+    ap.add_argument("--voices-dir", default="voices")
+    ap.add_argument("--exclude", default="", help="comma separated voice basenames to skip")
     ap.add_argument("--workers", type=int, default=4)
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
@@ -61,20 +81,29 @@ def main():
     tmp_dir = os.path.join(a.out, "_tmp")
     os.makedirs(tmp_dir, exist_ok=True)
     phrases = [l.strip() for l in open(a.phrases, encoding="utf-8") if l.strip()]
-    voices = [(k, v) for k, v in VOICES.items() if os.path.exists(v)]
+    excl = {e.strip() for e in a.exclude.split(",") if e.strip()}
+    voices = [v for v in voices_in(a.voices_dir)
+              if os.path.basename(v)[:-len(".onnx")] not in excl]
     if not voices:
         sys.exit("no piper voice models found")
+    speakers = {v: num_speakers(v) for v in voices}
     jobs = []
     for i in range(a.count):
         phrase = phrases[i % len(phrases)]
-        _, model = voices[i % len(voices)]
-        jobs.append((phrase, model, os.path.join(a.out, uuid.uuid4().hex + ".wav"), tmp_dir))
+        voice = voices[(i // len(phrases)) % len(voices)]
+        length = SPEEDS[(i // (len(phrases) * len(voices))) % len(SPEEDS)]
+        nspk = speakers[voice]
+        speaker = (i // len(phrases)) % nspk if nspk > 1 else None
+        jobs.append((phrase, voice, speaker, length,
+                     os.path.join(a.out, uuid.uuid4().hex + ".wav"), tmp_dir))
+    print(f"{len(voices)} voices, {len(phrases)} phrases, {len(SPEEDS)} speeds", flush=True)
     with ThreadPoolExecutor(max_workers=a.workers) as ex:
         ok = sum(1 for r in ex.map(gen_one, jobs) if r)
     os.rmdir(tmp_dir)
     print(f"generated {ok}/{a.count} clips into {a.out}")
     if ok < 0.9 * a.count:
         sys.exit(1)
+
 
 if __name__ == "__main__":
     main()

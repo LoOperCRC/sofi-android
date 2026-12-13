@@ -1,20 +1,33 @@
+# Config del modelo "hey sofi" para openWakeWord.
+# Cambios respecto a la v1 (la que se entregó el 6 dic y nunca detectó nada):
+#  - 12000 muestras en vez de 4000, con 8 voces Piper en español y 4 velocidades por voz.
+#  - 3 rondas de aumentación (RIR + ruido + música) en vez de 2.
+#  - Metas de early stopping explícitas: recall 0.9 y como mucho 0.2 falsos positivos por hora.
+#  - Negativos propios más duros ("sofi", "sofía", "hola sofía", "en sofía"...).
 model_name: "hey_sofi"
 target_phrase:
   - "hey sofi"
   - "hey sofía"
+  - "ey sofi"
+  - "hey sofy"
 custom_negative_phrases:
+  - "sofi"
   - "sofia"
   - "sofía"
-  - "hola sofía"
   - "hola sofi"
+  - "hola sofía"
   - "oye sofi"
+  - "oye sofía"
   - "hey sophie"
   - "hey sony"
   - "hey sofa"
   - "hey"
-  - "sofi"
-n_samples: 4000
-n_samples_val: 600
+  - "ey"
+  - "con sofía"
+  - "en sofía"
+  - "sofía nos vemos"
+n_samples: 8000
+n_samples_val: 800
 tts_batch_size: 16
 augmentation_batch_size: 16
 piper_sample_generator_path: "./piper-sample-generator"
@@ -36,7 +49,9 @@ batch_n_per_class:
   "adversarial_negative": 50
   "positive": 50
 model_type: "dnn"
-layer_size: 64
-steps: 60000
-max_negative_weight: 3000
+layer_size: 96
+steps: 100000
+max_negative_weight: 4000
+target_accuracy: 0.9
+target_recall: 0.9
 target_false_positives_per_hour: 0.2

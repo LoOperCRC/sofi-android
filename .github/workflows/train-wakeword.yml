@@ -2,6 +2,17 @@ name: Train hey-sofi wake word
 on:
   workflow_dispatch:
 
+env:
+  # 7 voces Piper en español para entrenar. carlfm-x_low y es_AR-daniela-high quedan
+  # FUERA a propósito: son el conjunto de validación (voces que el modelo nunca vio).
+  TRAIN_VOICES: >-
+    es_MX/claude/high/es_MX-claude-high
+    es_MX/ald/medium/es_MX-ald-medium
+    es_ES/davefx/medium/es_ES-davefx-medium
+    es_ES/mls_9972/low/es_ES-mls_9972-low
+    es_ES/mls_10246/low/es_ES-mls_10246-low
+    es_ES/sharvard/medium/es_ES-sharvard-medium
+
 jobs:
   generate:
     runs-on: ubuntu-latest
@@ -11,11 +22,6 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.10'
-      - name: Restore generated clips cache
-        uses: actions/cache@v4
-        with:
-          path: my_custom_model
-          key: wakeword-clips-v2
       - name: Install ffmpeg and espeak
         run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg espeak-ng
       - name: Install piper CLI and Spanish voices
@@ -25,7 +31,7 @@ jobs:
           chmod +x piper/piper || true
           mkdir -p voices
           base='https://huggingface.co/rhasspy/piper-voices/resolve/v1.0.0/es'
-          for v in es_MX/claude/high/es_MX-claude-high es_MX/ald/medium/es_MX-ald-medium es_ES/davefx/medium/es_ES-davefx-medium es_ES/mls_9972/low/es_ES-mls_9972-low es_ES/mls_10246/low/es_ES-mls_10246-low; do
+          for v in $TRAIN_VOICES; do
             name=$(basename "$v")
             curl -sfL "$base/$v.onnx" -o "voices/$name.onnx"
             curl -sfL "$base/$v.onnx.json" -o "voices/$name.onnx.json"
@@ -51,16 +57,14 @@ jobs:
           PIPER_BIN: ./piper/piper
         run: |
           mkdir -p my_custom_model/hey_sofi/positive_train my_custom_model/hey_sofi/positive_test my_custom_model/hey_sofi/negative_train my_custom_model/hey_sofi/negative_test
-          python tools/wakeword/gen_es_clips.py --phrases tools/wakeword/es_phrases_pos.txt --out my_custom_model/hey_sofi/positive_train --count 2400 --workers 4
-          python tools/wakeword/gen_es_clips.py --phrases tools/wakeword/es_phrases_pos.txt --out my_custom_model/hey_sofi/positive_test --count 320 --workers 4
-          python tools/wakeword/gen_es_clips.py --phrases tools/wakeword/es_phrases_neg.txt --out my_custom_model/hey_sofi/negative_train --count 1200 --workers 4
-          python tools/wakeword/gen_es_clips.py --phrases tools/wakeword/es_phrases_neg.txt --out my_custom_model/hey_sofi/negative_test --count 160 --workers 4
+          python tools/wakeword/gen_es_clips.py --phrases tools/wakeword/es_phrases_pos.txt --out my_custom_model/hey_sofi/positive_train --count 4000 --workers 4
+          python tools/wakeword/gen_es_clips.py --phrases tools/wakeword/es_phrases_pos.txt --out my_custom_model/hey_sofi/positive_test --count 400 --workers 4
+          python tools/wakeword/gen_es_clips.py --phrases tools/wakeword/es_phrases_neg.txt --out my_custom_model/hey_sofi/negative_train --count 1500 --workers 4
+          python tools/wakeword/gen_es_clips.py --phrases tools/wakeword/es_phrases_neg.txt --out my_custom_model/hey_sofi/negative_test --count 150 --workers 4
       - name: Generate English clips (top-up with openwakeword train.py)
         run: |
           mkdir -p mit_rirs audioset_16k fma
-          df -h .
           python openwakeword/openwakeword/train.py --training_config tools/wakeword/hey_sofi.yaml --generate_clips 2>&1 | tee generate.log
-          df -h .
       - name: Upload generate log
         if: always()
         uses: actions/upload-artifact@v4
@@ -84,11 +88,6 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.10'
-      - name: Restore feature cache
-        uses: actions/cache@v4
-        with:
-          path: my_custom_model
-          key: wakeword-features-v4
       - uses: actions/download-artifact@v4
         with:
           name: hey-sofi-clips
@@ -104,7 +103,7 @@ jobs:
       - name: Install Python deps
         run: |
           pip install --no-cache-dir "numpy<2" torch==2.0.1 torchaudio==2.0.2 --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple
-          pip install --no-cache-dir "numpy<2" tqdm pyyaml mutagen==1.47.0 torchinfo==1.8.0 torchmetrics==1.2.0 speechbrain==0.5.14 audiomentations==0.33.0 torch-audiomentations==0.11.0 acoustics==0.2.6 pronouncing==0.2.0 deep-phonemizer==0.0.19 datasets==2.14.6 pyarrow==12.0.1 webrtcvad piper-phonemize espeak-phonemizer
+          pip install --no-cache-dir "numpy<2" tqdm pyyaml mutagen==1.47.0 torchinfo==1.8.0 torchmetrics==1.2.0 speechbrain==0.5.14 audiomentations==0.33.0 torch-audiomentations==0.11.0 acoustics==0.2.6 pronouncing==0.2.0 deep-phonemizer==0.0.19 datasets==2.14.6 pyarrow==12.0.1 webrtcvad piper-phonemize espeak-phonemizer soundfile huggingface_hub
           pip install --no-cache-dir -e ./openwakeword
           pip install --no-cache-dir "numpy==1.26.4"
       - name: Download openwakeword feature models
@@ -113,7 +112,6 @@ jobs:
           for f in melspectrogram.onnx melspectrogram.tflite embedding_model.onnx embedding_model.tflite; do
             curl -sfL "https://github.com/dscripka/openWakeWord/releases/download/v0.5.1/$f" -o "openwakeword/openwakeword/resources/models/$f"
           done
-          ls -l openwakeword/openwakeword/resources/models
       - name: Install ffmpeg and espeak
         run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg espeak-ng
       - name: Download noise/background audio and room impulse responses
@@ -192,6 +190,25 @@ jobs:
           mkdir -p "./mit_rirs" "./audioset_16k" "./fma"
           set -o pipefail
           python openwakeword/openwakeword/train.py --training_config tools/wakeword/hey_sofi.yaml --train_model --convert_to_tflite 2>&1 | tee train.log
+      - name: Gate on training metrics
+        run: |
+          python - <<'PY'
+          import re, sys
+          log = open('train.log').read()
+          def last(label):
+              m = re.findall(label + r':\s*([0-9.]+)', log)
+              return float(m[-1]) if m else None
+          recall = last('Final Model Recall')
+          fpph = last('Final Model False Positives per Hour')
+          acc = last('Final Model Accuracy')
+          print(f'accuracy={acc} recall={recall} fpph={fpph}')
+          bad = []
+          if recall is None or recall < 0.85: bad.append(f'recall {recall} < 0.85')
+          if fpph is None or fpph > 1.0: bad.append(f'fpph {fpph} > 1.0/h')
+          if bad:
+              print('GATE FAIL: ' + '; '.join(bad)); sys.exit(1)
+          print('GATE PASS')
+          PY
       - name: Upload trained model and log
         if: always()
         uses: actions/upload-artifact@v4
@@ -201,4 +218,48 @@ jobs:
             my_custom_model/hey_sofi.onnx
             my_custom_model/hey_sofi.tflite
             train.log
+          retention-days: 30
+
+  validate:
+    needs: train
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+      - uses: actions/download-artifact@v4
+        with:
+          name: hey-sofi-model
+          path: model/
+      - name: Install ffmpeg, piper, held-out voices and the reference pipeline
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          curl -sfL 'https://github.com/rhasspy/piper/releases/download/2023.11.14-2/piper_linux_x86_64.tar.gz' -o piper.tar.gz
+          tar xzf piper.tar.gz
+          mkdir -p voices
+          base='https://huggingface.co/rhasspy/piper-voices/resolve/v1.0.0/es'
+          for v in es_ES/carlfm/x_low/es_ES-carlfm-x_low es_AR/daniela/high/es_AR-daniela-high; do
+            name=$(basename "$v")
+            curl -sfL "$base/$v.onnx" -o "voices/$name.onnx"
+            curl -sfL "$base/$v.onnx.json" -o "voices/$name.onnx.json"
+          done
+          ls -la voices/
+          pip install --no-cache-dir "numpy<2" openwakeword tflite-runtime
+      - name: Score held-out voices with the reference streaming pipeline
+        run: |
+          python tools/wakeword/validate_model.py \
+            --tflite model/my_custom_model/hey_sofi.tflite \
+            --onnx model/my_custom_model/hey_sofi.onnx \
+            --piper ./piper/piper \
+            --voices-dir voices \
+            --heldout-voices es_ES-carlfm-x_low,es_AR-daniela-high \
+            --min-recall 0.85
+      - name: Upload validation summary
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: hey-sofi-validation
+          path: validation_summary.json
           retention-days: 30
