@@ -57,11 +57,12 @@ class SkillHandler @Inject constructor(
         TelephoneInfo,
         TimerInfo,
         CurrentTimeInfo,
-        MediaInfo,
+        // MediaInfo y NotifyInfo quedan fuera a propósito: dependen del servicio de escucha de
+        // notificaciones, que se quitó del manifiesto porque es lo que hizo que Play Protect
+        // marcara el APK como peligroso. Mostrarlas sería prometer algo que no funciona.
         JokeInfo,
         ListeningInfo(dataStore),
         TranslationInfo,
-        NotifyInfo,
         FlashlightInfo,
         VolumeInfo,
         AlarmInfo,

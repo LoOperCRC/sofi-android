@@ -84,9 +84,9 @@ class SofiPillActivity : BaseActivity() {
             val stt by sttInputDevice.uiState.collectAsState()
             var typed by remember { mutableStateOf("") }
 
-            // close automatically a while after the last change
-            LaunchedEffect(log, stt) {
-                delay(15000)
+            // close automatically a while after the last change; typing counts as a change
+            LaunchedEffect(log, stt, typed) {
+                delay(20000)
                 finish()
             }
 
