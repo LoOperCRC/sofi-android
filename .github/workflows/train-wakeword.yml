@@ -247,6 +247,13 @@ jobs:
           done
           ls -la voices/
           pip install --no-cache-dir "numpy<2" openwakeword tflite-runtime
+          # the onnx cross-check needs the onnx feature models inside the package
+          SP=$(python -c "import openwakeword,os;print(os.path.join(os.path.dirname(openwakeword.__file__),'resources','models'))")
+          mkdir -p "$SP"
+          for f in melspectrogram.onnx melspectrogram.tflite embedding_model.onnx embedding_model.tflite; do
+            curl -sfL "https://github.com/dscripka/openWakeWord/releases/download/v0.5.1/$f" -o "$SP/$f"
+          done
+          ls -la "$SP"
       - name: Score held-out voices with the reference streaming pipeline
         run: |
           python tools/wakeword/validate_model.py \
