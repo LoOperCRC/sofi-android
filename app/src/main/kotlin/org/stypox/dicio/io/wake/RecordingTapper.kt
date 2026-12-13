@@ -30,7 +30,7 @@ object RecordingTapper {
 
     @Synchronized
     fun start(context: Context): File {
-        stop()
+        finish()
         val dir = File(context.filesDir, "grabaciones").apply { mkdirs() }
         val target = File(dir, "sofi-" + System.currentTimeMillis() + ".wav")
         val raf = RandomAccessFile(target, "rw")
@@ -55,7 +55,7 @@ object RecordingTapper {
             raf.write(bytes)
             samples += pcm.size
         } catch (t: Throwable) {
-            stop()
+            finish()
         }
     }
 
@@ -67,19 +67,25 @@ object RecordingTapper {
      */
     @Synchronized
     fun stop(context: Context): File? {
+        val finished = finish() ?: return null
+        return publish(context, finished)
+    }
+
+    /** Closes the file without publishing it anywhere. */
+    @Synchronized
+    private fun finish(): File? {
         val raf = out ?: return null
         val target = file
         out = null
         file = null
-        val finished = try {
+        return try {
             raf.seek(0)
             raf.write(header(samples))
             raf.close()
             target
         } catch (t: Throwable) {
             null
-        } ?: return null
-        return publish(context, finished)
+        }
     }
 
     private fun publish(context: Context, source: File): File {
