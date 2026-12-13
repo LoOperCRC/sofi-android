@@ -16,6 +16,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
 import java.util.zip.ZipInputStream
 
 /**
@@ -29,6 +30,9 @@ class VoiceService : Service() {
 
     private val worker = Executors.newSingleThreadExecutor()
     private val stopRequested = AtomicBoolean(false)
+    // Si llega una frase nueva, las viejas que quedaron en cola ya no se dicen: si no, después
+    // de una descarga larga Sofi contestaría cosas que Leo preguntó hace minutos.
+    private val latestId = AtomicLong(0)
 
     @Volatile private var engine: OfflineTts? = null
     @Volatile private var loadError: String? = null
@@ -40,6 +44,7 @@ class VoiceService : Service() {
             VoiceProtocol.ACTION_SPEAK -> {
                 val text = intent.getStringExtra(VoiceProtocol.EXTRA_TEXT).orEmpty()
                 val id = intent.getLongExtra(VoiceProtocol.EXTRA_ID, 0L)
+                latestId.set(id)
                 stopRequested.set(false)
                 worker.execute { speak(text, id) }
             }
@@ -79,6 +84,11 @@ class VoiceService : Service() {
     }
 
     private fun speak(text: String, id: Long) {
+        if (id != latestId.get()) {
+            // quedó vieja mientras esperaba: se avisa que terminó y no se dice nada
+            reportDone(id, true, null)
+            return
+        }
         try {
             val e = ensureEngine()
             if (e == null) {
@@ -111,7 +121,7 @@ class VoiceService : Service() {
             try {
                 at.play()
                 e.generateWithCallback(text, 0, 1.0f) { samples ->
-                    if (stopRequested.get()) {
+                    if (stopRequested.get() || id != latestId.get()) {
                         0
                     } else {
                         at.write(samples, 0, samples.size, AudioTrack.WRITE_BLOCKING)
@@ -121,7 +131,7 @@ class VoiceService : Service() {
                 }
                 if (written == 0L) throw IllegalStateException("el motor no devolvió audio")
                 val deadline = System.currentTimeMillis() + written * 1000L / sr + 1500L
-                while (!stopRequested.get() && at.playbackHeadPosition < written &&
+                while (!stopRequested.get() && id == latestId.get() && at.playbackHeadPosition < written &&
                     System.currentTimeMillis() < deadline
                 ) {
                     Thread.sleep(20)
