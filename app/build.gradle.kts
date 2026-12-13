@@ -94,6 +94,10 @@ android {
 
 tasks.withType<Test>().configureEach {
     useJUnitPlatform()
+    // so a failing assertion shows expected vs actual in the CI log
+    testLogging {
+        exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+    }
 }
 
 protobuf {
