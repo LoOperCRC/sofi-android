@@ -87,9 +87,13 @@ class LocaleManager @Inject constructor(
 
     private fun getAvailableLocalesFromLanguage(language: Language): LocaleListCompat {
         return when (language) {
+            // Sofi is delivered in Spanish: Leo's phone is in English, so following the system
+            // locale silently turned the whole app English (English sentences and the English
+            // Vosk model), and Spanish commands were never understood. The language can still be
+            // changed by hand in Settings.
             Language.LANGUAGE_SYSTEM,
             Language.UNRECOGNIZED -> {
-                systemLocaleList // the original system locale list from when the app started
+                LocaleListCompat.forLanguageTags("es")
             }
             else -> {
                 // exploit the fact that each `Language` is of the form LANGUAGE or LANGUAGE_COUNTRY

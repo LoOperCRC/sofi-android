@@ -1,0 +1,8 @@
+stop:
+  - deja|dejar de escuchar
+  - para|parar|deten|detener de escuchar
+  - apaga|apagar|desactiva|desactivar el|la microfono|escucha|escuchar
+start:
+  - empieza|empezar|comienza|comenzar|inicia|iniciar|activa|activar a escuchar
+  - enciende|prende|activa|activar|enciendas el|la microfono|escucha
+  - vuelve|volver a escuchar

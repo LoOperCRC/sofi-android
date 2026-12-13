@@ -306,4 +306,13 @@
     <string name="wake_diag_reset">Reset to zero</string>
     <string name="wake_diag_threshold_label">Sensitivity: %1$.2f</string>
     <string name="wake_diag_threshold_hint">Lower hears you more easily; higher avoids false activations.</string>
+    <string name="wake_diag_level">Microphone level: %1$.0f dB</string>
+    <string name="wake_diag_level_hint">If you talk and it stays below -50, the phone is not giving Sofi audio.</string>
+    <string name="wake_diag_frame_ms">Engine: %1$.1f ms per frame (must stay under 80)</string>
+    <string name="wake_diag_selftest_button">Test the engine</string>
+    <string name="wake_diag_selftest_running">Testing the engine…</string>
+    <string name="wake_diag_selftest_pass">Engine OK: the test phrase scored %1$.2f</string>
+    <string name="wake_diag_selftest_fail">Engine FAILS: the test phrase scored %1$.2f and must beat %2$.2f</string>
+    <string name="pref_assistant_title">Power button assistant</string>
+    <string name="pref_assistant_summary">Open this screen and pick Sofi. Route: Settings > Apps > Manage apps > Default apps > Assistant.</string>
 </resources>

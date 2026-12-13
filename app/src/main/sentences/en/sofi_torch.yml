@@ -1,0 +1,6 @@
+on:
+  - lumos|lumus
+  - turn on|enable|switch on the? flashlight|torch|light
+off:
+  - nox|nocs
+  - turn off|disable|switch off the? flashlight|torch|light

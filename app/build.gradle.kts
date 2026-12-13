@@ -33,8 +33,8 @@ android {
         applicationId = "com.sofi.dicio"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 30
-        versionName = "4.2"
+        versionCode = 31
+        versionName = "7.0"
         testInstrumentationRunner = "org.stypox.dicio.CustomTestRunner"
 
         vectorDrawables.useSupportLibrary = true

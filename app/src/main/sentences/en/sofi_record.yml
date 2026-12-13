@@ -1,0 +1,6 @@
+start:
+  - record (audio|a recording)?
+  - start recording
+stop:
+  - stop (recording|the recording)
+  - end recording

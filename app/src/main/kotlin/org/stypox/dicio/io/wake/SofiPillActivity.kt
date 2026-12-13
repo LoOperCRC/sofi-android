@@ -30,7 +30,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -41,6 +47,7 @@ import kotlinx.coroutines.delay
 import org.stypox.dicio.di.SkillContextInternal
 import org.stypox.dicio.di.SttInputDeviceWrapper
 import org.stypox.dicio.eval.SkillEvaluator
+import org.stypox.dicio.io.input.InputEvent
 import org.stypox.dicio.io.input.SttState
 import org.stypox.dicio.util.BaseActivity
 import javax.inject.Inject
@@ -75,6 +82,7 @@ class SofiPillActivity : BaseActivity() {
         composeSetContent {
             val log by skillEvaluator.state.collectAsState()
             val stt by sttInputDevice.uiState.collectAsState()
+            var typed by remember { mutableStateOf("") }
 
             // close automatically a while after the last change
             LaunchedEffect(log, stt) {
@@ -133,6 +141,35 @@ class SofiPillActivity : BaseActivity() {
                                 modifier = Modifier.padding(top = 8.dp),
                             )
                         }
+
+                        // se puede hablar o escribir, como pidió Leo
+                        OutlinedTextField(
+                            value = typed,
+                            onValueChange = { typed = it },
+                            placeholder = { Text("Escribí una orden") },
+                            singleLine = true,
+                            trailingIcon = {
+                                IconButton(
+                                    onClick = {
+                                        val text = typed.trim()
+                                        if (text.isNotEmpty()) {
+                                            typed = ""
+                                            skillEvaluator.processInputEvent(
+                                                InputEvent.Final(listOf(Pair(text, 1.0f)))
+                                            )
+                                        }
+                                    }
+                                ) {
+                                    Icon(
+                                        Icons.AutoMirrored.Filled.Send,
+                                        contentDescription = "Enviar",
+                                    )
+                                }
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 12.dp),
+                        )
                     }
                 }
             }

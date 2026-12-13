@@ -32,6 +32,7 @@ import kotlinx.coroutines.launch
 import org.stypox.dicio.MainActivity
 import org.stypox.dicio.MainActivity.Companion.ACTION_WAKE_WORD
 import org.stypox.dicio.R
+import org.stypox.dicio.di.SpeechOutputDeviceWrapper
 import org.stypox.dicio.di.SttInputDeviceWrapper
 import org.stypox.dicio.di.WakeDeviceWrapper
 import org.stypox.dicio.eval.SkillEvaluator
@@ -54,6 +55,8 @@ class WakeService : Service() {
     lateinit var sttInputDevice: SttInputDeviceWrapper
     @Inject
     lateinit var wakeDevice: WakeDeviceWrapper
+    @Inject
+    lateinit var speechOutputDevice: SpeechOutputDeviceWrapper
 
     private val handler = Handler(Looper.getMainLooper())
     private val releaseSttResourcesRunnable = Runnable {
@@ -205,9 +208,29 @@ class WakeService : Service() {
                     audio = ShortArray(wakeDevice.frameSize())
                 }
 
-                ar.read(audio, 0, audio.size)
+                // A partial read used to leave the previous frame's samples in the buffer, so the
+                // model could be fed a mix of two frames. Keep reading until the frame is full.
+                var filled = 0
+                while (filled < audio.size && listening.get()) {
+                    val read = ar.read(audio, filled, audio.size - filled)
+                    if (read <= 0) {
+                        // ERROR_INVALID_OPERATION / ERROR_DEAD_OBJECT: give up on this frame
+                        break
+                    }
+                    filled += read
+                }
+                if (filled < audio.size) {
+                    continue
+                }
 
+                WakeDiagnostics.noteLevel(audio)
+                if (RecordingTapper.isRecording) {
+                    RecordingTapper.writeFrame(audio)
+                }
+                val started = System.nanoTime()
                 val wakeWordDetected = wakeDevice.processFrame(audio)
+                WakeDiagnostics.noteFrameMillis((System.nanoTime() - started) / 1_000_000.0)
+
                 if (wakeWordDetected && Instant.now() > nextWakeWordAllowed) {
                     nextWakeWordAllowed = Instant.now().plusMillis(WAKE_WORD_BACKOFF_MILLIS)
                     onWakeWordDetected()
@@ -224,6 +247,13 @@ class WakeService : Service() {
     private fun onWakeWordDetected() {
         Log.d(TAG, "Wake word detected")
         WakeDiagnostics.noteDetection(this)
+
+        // Barge-in: if Sofi is talking, stop her so the new command is heard
+        try {
+            speechOutputDevice.stopSpeaking()
+        } catch (t: Throwable) {
+            Log.e(TAG, "Could not stop the speech output", t)
+        }
 
         val intent = Intent(
             this,

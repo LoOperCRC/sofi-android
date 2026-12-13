@@ -31,6 +31,16 @@ object WakeDiagnostics {
     /** How many times the wake word was detected and reacted to. Persisted. */
     val detectionCount = MutableStateFlow(0)
 
+    /**
+     * Level of the audio the microphone is actually delivering, in dBFS (0 = full scale,
+     * -90 = silence). It answers "is the phone giving the app audio at all?", which is the one
+     * thing that cannot be checked from a desk.
+     */
+    val levelDb = MutableStateFlow(-90f)
+
+    /** How long the three models take per 80 ms frame. Above ~80 ms the phone cannot keep up. */
+    val frameMillis = MutableStateFlow(0f)
+
     private var loaded = false
 
     @Synchronized
@@ -70,6 +80,23 @@ object WakeDiagnostics {
             .putInt(KEY_DETECTION_COUNT, newCount)
             .putFloat(KEY_PEAK_SCORE, 0f)
             .apply()
+    }
+
+    /** Called for every audio frame read from the microphone. */
+    fun noteLevel(pcm: ShortArray) {
+        if (pcm.isEmpty()) return
+        var sum = 0.0
+        for (sample in pcm) {
+            val v = sample.toDouble()
+            sum += v * v
+        }
+        val rms = kotlin.math.sqrt(sum / pcm.size)
+        val db = if (rms <= 0.0) -90f else (20.0 * kotlin.math.log10(rms / 32768.0)).toFloat()
+        levelDb.value = db.coerceIn(-90f, 0f)
+    }
+
+    fun noteFrameMillis(millis: Double) {
+        frameMillis.value = millis.toFloat()
     }
 
     fun reset(context: Context) {

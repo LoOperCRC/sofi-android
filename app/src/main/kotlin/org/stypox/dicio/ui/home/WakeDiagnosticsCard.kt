@@ -5,20 +5,25 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.launch
+import org.stypox.dicio.io.wake.oww.WakeSelfTest
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -40,7 +45,12 @@ fun WakeDiagnosticsCard(wakeState: WakeState) {
     val score by WakeDiagnostics.lastScore.collectAsState()
     val peak by WakeDiagnostics.lastPeakScore.collectAsState()
     val count by WakeDiagnostics.detectionCount.collectAsState()
+    val level by WakeDiagnostics.levelDb.collectAsState()
+    val frameMillis by WakeDiagnostics.frameMillis.collectAsState()
     var threshold by remember { mutableFloatStateOf(WakeDiagnostics.threshold(context)) }
+    var selfTest by remember { mutableStateOf<WakeSelfTest.Result?>(null) }
+    var selfTestRunning by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
 
     MessageCard(containerColor = MaterialTheme.colorScheme.tertiaryContainer) {
         Spacer(modifier = Modifier.height(16.dp))
@@ -117,6 +127,71 @@ fun WakeDiagnosticsCard(wakeState: WakeState) {
             modifier = Modifier.padding(horizontal = 8.dp),
         ) {
             Text(text = stringResource(R.string.wake_diag_reset))
+        }
+
+        Spacer(modifier = Modifier.height(4.dp))
+
+        Text(
+            text = stringResource(R.string.wake_diag_level, level),
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier.padding(horizontal = 16.dp),
+        )
+        LinearProgressIndicator(
+            progress = { ((level + 90f) / 90f).coerceIn(0f, 1f) },
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp),
+        )
+        Text(
+            text = stringResource(R.string.wake_diag_level_hint),
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.padding(horizontal = 16.dp),
+        )
+
+        Spacer(modifier = Modifier.height(4.dp))
+
+        Text(
+            text = stringResource(R.string.wake_diag_frame_ms, frameMillis),
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.padding(horizontal = 16.dp),
+        )
+
+        Spacer(modifier = Modifier.height(4.dp))
+
+        OutlinedButton(
+            onClick = {
+                if (!selfTestRunning) {
+                    selfTestRunning = true
+                    selfTest = null
+                    scope.launch {
+                        selfTest = try {
+                            WakeSelfTest.run(context)
+                        } finally {
+                            selfTestRunning = false
+                        }
+                    }
+                }
+            },
+            modifier = Modifier.padding(horizontal = 16.dp),
+        ) {
+            Text(
+                text = stringResource(
+                    if (selfTestRunning) R.string.wake_diag_selftest_running
+                    else R.string.wake_diag_selftest_button
+                )
+            )
+        }
+        selfTest?.let { result ->
+            Text(
+                text = if (result.passed)
+                    stringResource(R.string.wake_diag_selftest_pass, result.maxScore)
+                else
+                    stringResource(
+                        R.string.wake_diag_selftest_fail, result.maxScore, result.threshold
+                    ),
+                style = MaterialTheme.typography.bodyLarge,
+                modifier = Modifier.padding(horizontal = 16.dp),
+            )
         }
 
         Spacer(modifier = Modifier.height(4.dp))

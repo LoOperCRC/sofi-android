@@ -4,6 +4,8 @@ import android.app.Application
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import android.content.Intent
+import android.provider.Settings
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
@@ -13,6 +15,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.Extension
+import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.UploadFile
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -192,6 +195,32 @@ private fun MainSettingsScreen(
             wakeDevice().Render(
                 wakeDevice,
                 viewModel::setWakeDevice,
+            )
+        }
+        item {
+            val assistantContext = androidx.compose.ui.platform.LocalContext.current
+            SettingsItem(
+                modifier = Modifier.clickable {
+                    // Android 14 does not let an app ask for the assistant role itself, so this
+                    // opens the screen where it has to be chosen by hand.
+                    val intents = listOf(
+                        Intent(Settings.ACTION_VOICE_INPUT_SETTINGS),
+                        Intent(Settings.ACTION_SETTINGS),
+                    )
+                    for (intent in intents) {
+                        try {
+                            assistantContext.startActivity(
+                                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            )
+                            break
+                        } catch (_: Throwable) {
+                            // try the next one
+                        }
+                    }
+                },
+                title = stringResource(R.string.pref_assistant_title),
+                icon = Icons.Default.PhoneAndroid,
+                description = stringResource(R.string.pref_assistant_summary),
             )
         }
         if (wakeDevice == WakeDevice.WAKE_DEVICE_OWW) {

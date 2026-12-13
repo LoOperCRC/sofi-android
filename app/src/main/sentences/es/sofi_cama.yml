@@ -1,0 +1,8 @@
+on:
+  - operacion|operación cama
+  - modo cama
+  - a dormir|me voy a dormir|voy a dormir
+off:
+  - desactiva|desactivar|quita|quitar|termina|terminar|salir de|sal del? operacion|operación cama
+  - operacion|operación despertar
+  - modo despertar

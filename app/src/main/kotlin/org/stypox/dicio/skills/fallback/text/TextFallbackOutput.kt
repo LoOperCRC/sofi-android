@@ -7,12 +7,17 @@ import org.stypox.dicio.io.graphical.HeadlineSpeechSkillOutput
 import org.stypox.dicio.util.getString
 
 class TextFallbackOutput(
-    val askToRepeat: Boolean
+    val askToRepeat: Boolean,
+    val relayedToSofi: Boolean = false,
 ) : HeadlineSpeechSkillOutput {
-    override fun getSpeechOutput(ctx: SkillContext): String = ctx.getString(
-        if (askToRepeat) R.string.eval_no_match_repeat
-        else R.string.eval_no_match
-    )
+    override fun getSpeechOutput(ctx: SkillContext): String = if (relayedToSofi) {
+        "No lo sé. Te dejé la pregunta escrita a Sofi en WhatsApp, mandala y te contesto."
+    } else {
+        ctx.getString(
+            if (askToRepeat) R.string.eval_no_match_repeat
+            else R.string.eval_no_match
+        )
+    }
 
     // this makes it so that the evaluator will open the microphone again, but the skill provided
     // will never actually match, so the previous batch of skills will be used instead

@@ -11,90 +11,70 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import okhttp3.OkHttpClient
 import org.stypox.dicio.io.wake.WakeDevice
 import org.stypox.dicio.io.wake.WakeDiagnostics
 import org.stypox.dicio.io.wake.WakeState
-import org.stypox.dicio.ui.util.Progress
-import org.stypox.dicio.util.FileToDownload
-import org.stypox.dicio.util.downloadBinaryFilesWithPartial
 import java.io.File
 import java.io.IOException
 
+/**
+ * OpenWakeWord wake word device for Sofi.
+ *
+ * The three model files (mel spectrogram, embedding, hey sofi) ship inside the APK under
+ * `assets/oww/`, so the wake word never depends on a download or on the network. The previous
+ * version downloaded them from a GitHub release on first run, which was one more way for the
+ * detector to end up "not ready" on a fresh install.
+ *
+ * A custom model picked by the user (`userwake.tflite`) still takes precedence.
+ */
 class OpenWakeWordDevice(
     @param:ApplicationContext private val appContext: Context,
-    private val okHttpClient: OkHttpClient,
 ) : WakeDevice {
     private val _state: MutableStateFlow<WakeState>
     override val state: StateFlow<WakeState>
 
-    private val cacheDir: File = appContext.cacheDir
-    private val owwFolder = File(appContext.filesDir, "openWakeWord")
-    private val melFile = FileToDownload(MEL_URL, File(owwFolder, "melspectrogram.tflite"))
-    private val embFile = FileToDownload(EMB_URL, File(owwFolder, "embedding.tflite"))
-    private val wakeFile = FileToDownload(WAKE_URL, File(owwFolder, "wake.tflite"))
     private val userWakeFile = userWakeFile(appContext)
     private val userWakeFileExists = userWakeFile.exists()
-    private val allModelFiles =
-        // wakeFile is not needed if we want to use the userWakeFile instead
-        if (userWakeFileExists) listOf(melFile, embFile)
-        else listOf(melFile, embFile, wakeFile)
 
-    private val audio = FloatArray(OwwModel.MEL_INPUT_COUNT)
     private var model: OwwModel? = null
+    private var modelFiles: Array<File>? = null
 
     private val scope = CoroutineScope(Dispatchers.IO)
 
     init {
-        _state = if (allModelFiles.any(FileToDownload::needsToBeDownloaded)) {
-            MutableStateFlow(WakeState.NotDownloaded)
-        } else {
-            MutableStateFlow(WakeState.NotLoaded)
-        }
+        _state = MutableStateFlow(WakeState.NotLoaded)
         state = _state
     }
 
+    /** Kept for interface compatibility: the models are bundled, there is nothing to download. */
     override fun download() {
-        _state.value = WakeState.Downloading(Progress.UNKNOWN)
+        _state.value = WakeState.NotLoaded
+    }
 
-        scope.launch {
-            try {
-                owwFolder.mkdirs()
-                downloadBinaryFilesWithPartial(
-                    urlsFiles = allModelFiles,
-                    httpClient = okHttpClient,
-                    cacheDir = cacheDir,
-                ) { progress ->
-                    _state.value = WakeState.Downloading(progress)
-                }
-            } catch (e: Throwable) {
-                Log.e(TAG, "Can't download OpenWakeWord model", e)
-                _state.value = WakeState.ErrorDownloading(e)
-                return@launch
-            }
-
-            _state.value = WakeState.NotLoaded
-        }
+    private fun modelFiles(): Array<File> {
+        modelFiles?.let { return it }
+        val (mel, emb, wake) = OwwAssets.files(appContext)
+        return arrayOf(mel, emb, wake).also { modelFiles = it }
     }
 
     override fun processFrame(audio16bitPcm: ShortArray): Boolean {
-        if (audio16bitPcm.size != OwwModel.MEL_INPUT_COUNT) {
+        if (audio16bitPcm.size != OwwModel.SAMPLES_PER_FRAME) {
             throw IllegalArgumentException(
-                "OwwModel can only process audio frames of ${OwwModel.MEL_INPUT_COUNT} samples"
+                "OwwModel can only process audio frames of ${OwwModel.SAMPLES_PER_FRAME} samples"
             )
         }
 
         if (model == null) {
-            if (_state.value.let { it != WakeState.NotLoaded && it !is WakeState.ErrorLoading }) {
-                throw IOException("Model has not been downloaded yet")
+            if (_state.value !is WakeState.NotLoaded && _state.value !is WakeState.ErrorLoading) {
+                throw IOException("Model is not available")
             }
-
             try {
                 _state.value = WakeState.Loading
+                val (mel, emb, wake) = modelFiles()
                 model = OwwModel(
-                    melFile.file,
-                    embFile.file,
-                    if (userWakeFileExists) userWakeFile else wakeFile.file,
+                    mel,
+                    emb,
+                    if (userWakeFileExists) userWakeFile else wake,
                 )
                 _state.value = WakeState.Loaded
             } catch (t: Throwable) {
@@ -104,8 +84,10 @@ class OpenWakeWordDevice(
             }
         }
 
-        for (i in 0..<OwwModel.MEL_INPUT_COUNT) {
-            audio[i] = audio16bitPcm[i].toFloat() // raw int16 scale, same as training pipeline
+        val audio = FloatArray(OwwModel.SAMPLES_PER_FRAME)
+        for (i in audio.indices) {
+            // raw int16 scale, the one the mel model was trained with
+            audio[i] = audio16bitPcm[i].toFloat()
         }
 
         val score = model!!.processFrame(audio)
@@ -113,9 +95,7 @@ class OpenWakeWordDevice(
         return score > WakeDiagnostics.threshold(appContext)
     }
 
-    override fun frameSize(): Int {
-        return OwwModel.MEL_INPUT_COUNT
-    }
+    override fun frameSize(): Int = OwwModel.SAMPLES_PER_FRAME
 
     override fun isOccupyingResources(): Boolean = model != null
 
@@ -129,9 +109,6 @@ class OpenWakeWordDevice(
 
     companion object {
         val TAG = OpenWakeWordDevice::class.simpleName
-        const val MEL_URL = "https://github.com/dscripka/openWakeWord/releases/download/v0.5.1/melspectrogram.tflite"
-        const val EMB_URL = "https://github.com/dscripka/openWakeWord/releases/download/v0.5.1/embedding_model.tflite"
-        const val WAKE_URL = "https://github.com/LoOperCRC/sofi-android/releases/download/models-v1/hey_sofi.tflite"
 
         private fun userWakeFile(context: Context) =
             File(context.filesDir, "openWakeWord/userwake.tflite")

@@ -294,4 +294,13 @@
     <string name="wake_diag_reset">Poner en cero</string>
     <string name="wake_diag_threshold_label">Sensibilidad: %1$.2f</string>
     <string name="wake_diag_threshold_hint">Más bajo te oye más fácil; más alto evita activaciones falsas.</string>
+    <string name="wake_diag_level">Nivel del micrófono: %1$.0f dB</string>
+    <string name="wake_diag_level_hint">Si hablás y no pasa de -50, el teléfono no le está dando audio a Sofi.</string>
+    <string name="wake_diag_frame_ms">Motor: %1$.1f ms por trama (tiene que ser menos de 80)</string>
+    <string name="wake_diag_selftest_button">Probar el motor</string>
+    <string name="wake_diag_selftest_running">Probando el motor…</string>
+    <string name="wake_diag_selftest_pass">Motor OK: la frase de prueba dio %1$.2f</string>
+    <string name="wake_diag_selftest_fail">Motor FALLA: la frase de prueba dio %1$.2f y necesita pasar de %2$.2f</string>
+    <string name="pref_assistant_title">Asistente del botón de apagado</string>
+    <string name="pref_assistant_summary">Abrí esta pantalla y elegí Sofi. Ruta: Settings > Apps > Manage apps > Default apps > Assistant.</string>
 </resources>

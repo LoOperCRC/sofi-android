@@ -131,7 +131,7 @@ class WakeDeviceWrapperImpl(
         return when (setting) {
             UNRECOGNIZED,
             WAKE_DEVICE_UNSET,
-            WAKE_DEVICE_OWW -> OpenWakeWordDevice(appContext, okHttpClient)
+            WAKE_DEVICE_OWW -> OpenWakeWordDevice(appContext)
             WAKE_DEVICE_NOTHING -> null
         }
     }

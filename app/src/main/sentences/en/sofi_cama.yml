@@ -1,0 +1,7 @@
+on:
+  - operation bed
+  - bed mode
+  - good night|going to sleep
+off:
+  - end|cancel|leave|stop operation bed
+  - wake up mode|operation wake up

@@ -1,0 +1,6 @@
+on:
+  - lumos|lumus|lumo|lumes|lunos
+  - enciende|encender|prende|prender|activa|activar|pon|poner la? linterna|luz|flash|lampara
+off:
+  - nox|nocs|noks|noc
+  - apaga|apagar|desactiva|desactivar|quita|quitar la? linterna|luz|flash|lampara

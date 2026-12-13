@@ -150,3 +150,21 @@ skills:
         captures:
           - id: time
             type: string
+
+  - id: sofi_torch
+    specificity: high
+    sentences:
+      - id: on
+      - id: off
+
+  - id: sofi_cama
+    specificity: high
+    sentences:
+      - id: on
+      - id: off
+
+  - id: sofi_record
+    specificity: high
+    sentences:
+      - id: start
+      - id: stop
