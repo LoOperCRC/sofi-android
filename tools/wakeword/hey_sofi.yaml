@@ -26,8 +26,8 @@ custom_negative_phrases:
   - "en sofía"
   - "sofía nos vemos"
   - "sofi lópez"
-n_samples: 20000
-n_samples_val: 2000
+n_samples: 8000
+n_samples_val: 800
 tts_batch_size: 50
 augmentation_batch_size: 16
 piper_sample_generator_path: "./piper-sample-generator"
