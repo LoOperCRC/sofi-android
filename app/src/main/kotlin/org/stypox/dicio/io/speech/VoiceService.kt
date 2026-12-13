@@ -10,6 +10,7 @@ import com.k2fsa.sherpa.onnx.OfflineTts
 import com.k2fsa.sherpa.onnx.OfflineTtsConfig
 import com.k2fsa.sherpa.onnx.OfflineTtsModelConfig
 import com.k2fsa.sherpa.onnx.OfflineTtsVitsModelConfig
+import com.k2fsa.sherpa.onnx.SherpaLib
 import java.io.File
 import java.io.FileOutputStream
 import java.net.HttpURLConnection
@@ -162,6 +163,11 @@ class VoiceService : Service() {
                 downloadAndUnzip(root)
                 ok.writeText("ok")
             }
+            val lib = File(dir, "libsherpa-onnx-jni.so")
+            if (lib.exists()) {
+                lib.setReadOnly()
+                SherpaLib.path = lib.absolutePath
+            }
             val config = OfflineTtsConfig(
                 model = OfflineTtsModelConfig(
                     vits = OfflineTtsVitsModelConfig(
@@ -216,8 +222,7 @@ class VoiceService : Service() {
                 }
                 if (entry.isDirectory) {
                     out.mkdirs()
-                } else if (!entry.name.endsWith(".so")) {
-                    // la librería nativa viaja en el APK; no hace falta guardarla dos veces
+                } else {
                     out.parentFile?.mkdirs()
                     FileOutputStream(out).use { fos -> zin.copyTo(fos, 64 * 1024) }
                 }

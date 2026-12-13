@@ -268,10 +268,16 @@ class OfflineTts(
 
     companion object {
         init {
-            // La libreria viaja dentro del APK (jniLibs/arm64-v8a). Antes se bajaba en tiempo
-            // de ejecucion y se cargaba desde la carpeta de datos, que Android no garantiza y
-            // era el sospechoso de cerrar la app justo cuando iba a hablar.
-            System.loadLibrary("sherpa-onnx-jni")
+            // Primero la que venga dentro del APK; si no está, la que el proceso de la voz
+            // extrae de su paquete de descarga (SherpaLib.path). El APK no la puede llevar
+            // siempre porque Drive no acepta archivos de más de 25 MB.
+            try {
+                System.loadLibrary("sherpa-onnx-jni")
+            } catch (t: Throwable) {
+                val path = SherpaLib.path
+                    ?: throw IllegalStateException("sherpa lib path not set", t)
+                System.load(path)
+            }
         }
     }
 }
