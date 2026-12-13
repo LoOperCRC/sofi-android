@@ -12,7 +12,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
  */
 object WakeDiagnostics {
     private const val PREFS_NAME = "sofi_prefs"
-    private const val KEY_THRESHOLD = "wake_threshold"
+    private const val KEY_THRESHOLD = "wake_threshold_v2"
     private const val KEY_DETECTION_COUNT = "wake_detection_count"
     private const val KEY_PEAK_SCORE = "wake_peak_score"
 
@@ -20,7 +20,7 @@ object WakeDiagnostics {
      * Default threshold, intentionally less strict than the previously hardcoded 0.9f.
      * Adjustable from the home screen diagnostics card.
      */
-    const val DEFAULT_THRESHOLD = 0.3f
+    const val DEFAULT_THRESHOLD = 0.15f
 
     /** Score of the most recent audio frame, in-memory only, updates a few times per second. */
     val lastScore = MutableStateFlow(0f)
