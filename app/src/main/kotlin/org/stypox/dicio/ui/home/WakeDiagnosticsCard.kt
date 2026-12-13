@@ -210,7 +210,9 @@ fun WakeDiagnosticsCard(wakeState: WakeState) {
         )
         OutlinedButton(
             onClick = {
-                SpeechDevices.current?.speak("Hola. Soy Sofi. Así suena mi voz.")
+                // Ojo: la frase de prueba no dice "Sofi", porque el micrófono la oiría y la
+                // propia palabra de activación cortaría la voz a mitad de la frase.
+                SpeechDevices.current?.speak("Hola. Esta es mi voz nueva. ¿Me escuchás bien?")
             },
             modifier = Modifier.padding(horizontal = 16.dp),
         ) {
