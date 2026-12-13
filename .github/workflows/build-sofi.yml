@@ -19,6 +19,8 @@ jobs:
         run: |
           echo "$SOFI_KEYSTORE_B64" | base64 -d > /tmp/sofi-release.jks
           ls -la /tmp/sofi-release.jks
+      - name: Wake word framing tests
+        run: ./gradlew --no-daemon :app:testReleaseUnitTest --tests "org.stypox.dicio.io.wake.oww.*"
       - name: Build release APK
         run: ./gradlew --no-daemon assembleRelease
       - name: Sign release APK
