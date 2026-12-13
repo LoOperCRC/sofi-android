@@ -44,6 +44,14 @@ android {
         }
     }
 
+    // Sofi: la libreria del motor de voz (24 MB) se guarda comprimida dentro del APK y Android
+    // la extrae al instalar. Sin esto el APK pasa de los 25 MB que acepta la subida a Drive.
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true
+        }
+    }
+
     buildTypes {
         debug {
             var normalizedGitBranch = gitBranch().replaceFirst("^[^A-Za-z]+", "").replace(Regex("[^0-9A-Za-z]+"), "")
