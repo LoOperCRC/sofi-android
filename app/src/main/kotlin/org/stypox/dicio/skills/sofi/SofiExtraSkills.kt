@@ -151,11 +151,11 @@ class SofiRecordSkill(info: SkillInfo, data: StandardRecognizerData<Sentences.So
                 }
             }
             is Sentences.SofiRecord.Stop -> {
-                val file = RecordingTapper.stop()
+                val file = RecordingTapper.stop(ctx.android)
                 if (file == null) {
                     SofiExtraOutput("No estaba grabando")
                 } else {
-                    SofiExtraOutput("Grabación guardada: ${file.name}")
+                    SofiExtraOutput("Grabación guardada en Música/Sofi: ${file.name}")
                 }
             }
         }
