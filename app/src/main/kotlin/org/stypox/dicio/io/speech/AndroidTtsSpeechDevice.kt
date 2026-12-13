@@ -20,37 +20,61 @@ class AndroidTtsSpeechDevice(private var context: Context, locale: Locale) : Spe
         textToSpeech = TextToSpeech(context) { status: Int ->
             if (status == TextToSpeech.SUCCESS) {
                 textToSpeech?.run {
+                    // Sofi habla en español; si el teléfono no tiene los datos de español, se
+                    // usa el idioma del sistema antes que quedarse callada.
                     val errorCode = setLanguage(locale)
-                    if (errorCode >= 0) { // errors are -1 or -2
+                    if (errorCode >= 0) {
                         initializedCorrectly = true
-                        setOnUtteranceProgressListener(object :
-                            UtteranceProgressListener() {
-                            override fun onStart(utteranceId: String) {}
-                            override fun onDone(utteranceId: String) {
-                                if ("dicio_$lastUtteranceId" == utteranceId) {
-                                    // run only when the last enqueued utterance is finished
-                                    for (runnable in runnablesWhenFinished) {
-                                        runnable.run()
-                                    }
-                                    runnablesWhenFinished.clear()
-                                }
-                            }
-
-                            @Suppress("OVERRIDE_DEPRECATION")
-                            @Deprecated("")
-                            override fun onError(utteranceId: String) {
-                            }
-                        })
+                        VoiceStatus.set("Voz del teléfono (${locale.language}).")
+                        installListener()
                     } else {
-                        Log.e(TAG, "Unsupported language: $errorCode")
-                        handleInitializationError(R.string.android_tts_unsupported_language)
+                        val fallbackCode = setLanguage(Locale.getDefault())
+                        if (fallbackCode >= 0) {
+                            initializedCorrectly = true
+                            VoiceStatus.set(
+                                "Voz del teléfono, pero no hay datos en español ($errorCode): " +
+                                    "habla en ${Locale.getDefault().language}."
+                            )
+                            installListener()
+                        } else {
+                            Log.e(TAG, "Unsupported language: $errorCode")
+                            VoiceStatus.set(
+                                "La voz del teléfono no tiene idioma disponible ($errorCode). " +
+                                    "El texto queda en pantalla."
+                            )
+                            handleInitializationError(R.string.android_tts_unsupported_language)
+                        }
                     }
                 }
             } else {
                 Log.e(TAG, "TTS error: $status")
+                VoiceStatus.set(
+                    "La voz del teléfono no arrancó (error $status). El texto queda en pantalla."
+                )
                 handleInitializationError(R.string.android_tts_error)
             }
         }
+    }
+
+    private fun installListener() {
+        textToSpeech?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+            override fun onStart(utteranceId: String) {}
+            override fun onDone(utteranceId: String) {
+                if ("dicio_$lastUtteranceId" == utteranceId) {
+                    // run only when the last enqueued utterance is finished
+                    for (runnable in runnablesWhenFinished) {
+                        runnable.run()
+                    }
+                    runnablesWhenFinished.clear()
+                }
+            }
+
+            @Suppress("OVERRIDE_DEPRECATION")
+            @Deprecated("")
+            override fun onError(utteranceId: String) {
+                Log.e(TAG, "utterance error: $utteranceId")
+            }
+        })
     }
 
     override fun speak(speechOutput: String) {

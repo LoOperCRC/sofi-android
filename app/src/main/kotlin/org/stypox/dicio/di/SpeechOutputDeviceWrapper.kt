@@ -66,6 +66,7 @@ class SpeechOutputDeviceWrapper @Inject constructor(
                         SPEECH_OUTPUT_DEVICE_TOAST -> ToastSpeechDevice(context)
                         SPEECH_OUTPUT_DEVICE_SNACKBAR -> snackbarSpeechDevice
                     }
+                    SpeechDevices.current = wrappedSpeechDevice
                     prevDevice.cleanup()
                 }
         }

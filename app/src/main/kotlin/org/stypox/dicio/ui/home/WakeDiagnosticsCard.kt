@@ -24,10 +24,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.launch
 import org.stypox.dicio.io.wake.oww.WakeSelfTest
+import java.io.File
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import org.stypox.dicio.App
 import org.stypox.dicio.R
+import org.stypox.dicio.di.SpeechDevices
+import org.stypox.dicio.io.speech.VoiceStatus
 import org.stypox.dicio.io.wake.WakeDiagnostics
 import org.stypox.dicio.io.wake.WakeState
 
@@ -192,6 +196,51 @@ fun WakeDiagnosticsCard(wakeState: WakeState) {
                 style = MaterialTheme.typography.bodyLarge,
                 modifier = Modifier.padding(horizontal = 16.dp),
             )
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        // Qué voz está hablando de verdad y, si no es Daniela, por qué. Además se puede oír
+        // sin tener que pedirle la hora a Sofi.
+        val voice by VoiceStatus.state.collectAsState()
+        Text(
+            text = voice,
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier.padding(horizontal = 16.dp),
+        )
+        OutlinedButton(
+            onClick = {
+                SpeechDevices.current?.speak("Hola. Soy Sofi. Así suena mi voz.")
+            },
+            modifier = Modifier.padding(horizontal = 16.dp),
+        ) {
+            Text("Probar la voz")
+        }
+
+        var lastError by remember { mutableStateOf<String?>(null) }
+        LaunchedEffect(Unit) {
+            lastError = try {
+                val f = File(context.filesDir, App.CRASH_FILE)
+                if (f.exists()) f.readText().take(700) else null
+            } catch (_: Throwable) {
+                null
+            }
+        }
+        lastError?.let { err ->
+            Text(
+                text = "Último error registrado:\n$err",
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.padding(horizontal = 16.dp),
+            )
+            TextButton(
+                onClick = {
+                    try { File(context.filesDir, App.CRASH_FILE).delete() } catch (_: Throwable) {}
+                    lastError = null
+                },
+                modifier = Modifier.padding(horizontal = 8.dp),
+            ) {
+                Text("Borrar el error")
+            }
         }
 
         Spacer(modifier = Modifier.height(4.dp))

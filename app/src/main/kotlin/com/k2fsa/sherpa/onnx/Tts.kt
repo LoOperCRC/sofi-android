@@ -268,7 +268,10 @@ class OfflineTts(
 
     companion object {
         init {
-            System.load(SherpaLib.path ?: throw IllegalStateException("sherpa lib path not set"))
+            // La libreria viaja dentro del APK (jniLibs/arm64-v8a). Antes se bajaba en tiempo
+            // de ejecucion y se cargaba desde la carpeta de datos, que Android no garantiza y
+            // era el sospechoso de cerrar la app justo cuando iba a hablar.
+            System.loadLibrary("sherpa-onnx-jni")
         }
     }
 }
@@ -415,7 +418,7 @@ fun getOfflineTtsConfig(
     )
 }
 
-/** Sofi: la libreria nativa se baja en runtime (para que el APK quepa en Drive). */
+/** Sofi: se mantiene por compatibilidad; la libreria ya viene dentro del APK. */
 object SherpaLib {
     @JvmField @Volatile var path: String? = null
 }

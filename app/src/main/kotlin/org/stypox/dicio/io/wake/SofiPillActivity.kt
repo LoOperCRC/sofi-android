@@ -84,9 +84,17 @@ class SofiPillActivity : BaseActivity() {
             val stt by sttInputDevice.uiState.collectAsState()
             var typed by remember { mutableStateOf("") }
 
-            // close automatically a while after the last change; typing counts as a change
+            // close automatically a while after the last change; typing counts as a change,
+            // and talking resets the clock so the pill does not vanish in the middle of a reply
             LaunchedEffect(log, stt, typed) {
-                delay(20000)
+                var waited = 0L
+                while (waited < 20000L) {
+                    delay(1000L)
+                    waited += 1000L
+                    if (org.stypox.dicio.di.SpeechDevices.current?.isSpeaking == true) {
+                        waited = 0L
+                    }
+                }
                 finish()
             }
 

@@ -1,205 +1,143 @@
 package org.stypox.dicio.io.speech
 
+import android.content.BroadcastReceiver
 import android.content.Context
-import android.media.AudioAttributes
-import android.media.AudioFormat
-import android.media.AudioTrack
+import android.content.Intent
+import android.content.IntentFilter
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
-import android.widget.Toast
-import com.k2fsa.sherpa.onnx.OfflineTts
-import com.k2fsa.sherpa.onnx.OfflineTtsConfig
-import com.k2fsa.sherpa.onnx.OfflineTtsModelConfig
-import com.k2fsa.sherpa.onnx.OfflineTtsVitsModelConfig
-import com.k2fsa.sherpa.onnx.SherpaLib
+import android.os.Build
 import org.dicio.skill.context.SpeechOutputDevice
-import java.io.File
-import java.io.FileOutputStream
-import java.net.HttpURLConnection
-import java.net.URL
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
-import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
-import java.util.zip.ZipInputStream
 
 /**
- * Sofi: voz Piper (es_AR daniela, high) offline con sherpa-onnx.
- * La primera vez baja el modelo (unos 115 MB) y mientras tanto habla con la voz de Android.
+ * Voz de Daniela, hablada desde el proceso `:voice` (ver [VoiceService]).
+ *
+ * La app no carga el modelo ni la librería nativa: manda el texto y espera el aviso de que
+ * terminó. Si el proceso de la voz se cae, se cuelga o dice que no puede, esta clase habla con
+ * la voz del teléfono. Una frase nunca se queda sin decir y la app nunca se cierra por culpa
+ * del motor de voz.
  */
 class PiperSpeechDevice(private val context: Context, locale: Locale) : SpeechOutputDevice {
     private val fallback = AndroidTtsSpeechDevice(context, locale)
     private val main = Handler(Looper.getMainLooper())
-    private val loader = Executors.newSingleThreadExecutor()
-    private val player = Executors.newSingleThreadExecutor()
     private val pending = AtomicInteger(0)
-    private val generation = AtomicInteger(0)
+    private val nextId = AtomicInteger(0)
     private val whenFinished = CopyOnWriteArrayList<Runnable>()
+    private val inFlight = ConcurrentHashMap<Int, String>()
+    private val watchdogs = ConcurrentHashMap<Int, Runnable>()
 
-    @Volatile private var tts: OfflineTts? = null
-    @Volatile private var track: AudioTrack? = null
-    @Volatile private var released = false
+    @Volatile private var broken: String? = null
+    @Volatile private var failures = 0
+
+    private val receiver = object : BroadcastReceiver() {
+        override fun onReceive(ctx: Context?, intent: Intent?) {
+            when (intent?.action) {
+                VoiceProtocol.ACTION_STATUS -> {
+                    val status = intent.getStringExtra(VoiceProtocol.EXTRA_STATUS).orEmpty()
+                    if (status.isNotEmpty()) VoiceStatus.set(status)
+                }
+                VoiceProtocol.ACTION_DONE -> {
+                    val id = intent.getLongExtra(VoiceProtocol.EXTRA_ID, 0L).toInt()
+                    val ok = intent.getBooleanExtra(VoiceProtocol.EXTRA_OK, false)
+                    val reason = intent.getStringExtra(VoiceProtocol.EXTRA_REASON)
+                    val fatal = intent.getBooleanExtra(VoiceProtocol.EXTRA_FATAL, false)
+                    finish(id, ok, reason, fatal)
+                }
+            }
+        }
+    }
 
     init {
-        loader.execute { loadModel() }
-    }
-
-    private fun toast(text: String) {
-        main.post { Toast.makeText(context, text, Toast.LENGTH_LONG).show() }
-    }
-
-    private fun loadModel() {
+        val filter = IntentFilter().apply {
+            addAction(VoiceProtocol.ACTION_DONE)
+            addAction(VoiceProtocol.ACTION_STATUS)
+        }
         try {
-            val root = File(context.filesDir, "piper")
-            val dir = File(root, "voz")
-            val ok = File(root, "voz.ok")
-            if (!ok.exists()) {
-                toast("Sofi: descargando su voz (125 MB), un momento. Mientras tanto usa la voz del teléfono.")
-                root.mkdirs()
-                dir.deleteRecursively()
-                downloadAndUnzip(root)
-                ok.writeText("ok")
-            }
-            if (released) return
-            val lib = File(dir, "libsherpa-onnx-jni.so")
-            lib.setReadOnly()
-            SherpaLib.path = lib.absolutePath
-            val config = OfflineTtsConfig(
-                model = OfflineTtsModelConfig(
-                    vits = OfflineTtsVitsModelConfig(
-                        model = File(dir, "es_AR-daniela-high.onnx").absolutePath,
-                        tokens = File(dir, "tokens.txt").absolutePath,
-                        dataDir = File(dir, "espeak-ng-data").absolutePath,
-                    ),
-                    numThreads = 2,
-                    debug = false,
-                    provider = "cpu",
-                )
-            )
-            val engine = OfflineTts(config = config)
-            if (released) {
-                engine.release()
-                return
-            }
-            tts = engine
-            if (!File(root, "voz.avisada").exists()) {
-                File(root, "voz.avisada").writeText("1")
-                toast("Sofi: su voz nueva está lista.")
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                context.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
+            } else {
+                @Suppress("UnspecifiedRegisterReceiverFlag")
+                context.registerReceiver(receiver, filter)
             }
         } catch (t: Throwable) {
-            Log.e(TAG, "Piper load failed", t)
-            toast("Sofi: no pude cargar su voz nueva (${t.javaClass.simpleName}). Uso la voz del teléfono.")
-            // borra una descarga a medias para reintentar la próxima vez
-            try { File(File(context.filesDir, "piper"), "voz.ok").delete() } catch (_: Throwable) {}
+            Log.e(TAG, "no pude escuchar al proceso de la voz", t)
         }
+        VoiceStatus.set("Preparando la voz de Daniela…")
+        send(VoiceProtocol.ACTION_WARM, null, 0)
     }
 
-    private fun downloadAndUnzip(root: File) {
-        val conn = URL(MODEL_URL).openConnection() as HttpURLConnection
-        conn.instanceFollowRedirects = true
-        conn.connectTimeout = 20000
-        conn.readTimeout = 30000
-        conn.connect()
-        if (conn.responseCode != 200) throw RuntimeException("HTTP ${conn.responseCode}")
-        val rootPath = root.canonicalPath
-        ZipInputStream(conn.inputStream.buffered()).use { zin ->
-            var entry = zin.nextEntry
-            while (entry != null) {
-                val out = File(root, entry.name)
-                if (!out.canonicalPath.startsWith(rootPath + File.separator)) {
-                    throw SecurityException("bad zip entry")
-                }
-                if (entry.isDirectory) {
-                    out.mkdirs()
-                } else {
-                    out.parentFile?.mkdirs()
-                    FileOutputStream(out).use { fos -> zin.copyTo(fos, 64 * 1024) }
-                }
-                entry = zin.nextEntry
-            }
+    private fun send(action: String, text: String?, id: Int): Boolean {
+        return try {
+            val intent = Intent(action).setClassName(context, VoiceProtocol.SERVICE_CLASS)
+            if (text != null) intent.putExtra(VoiceProtocol.EXTRA_TEXT, text)
+            intent.putExtra(VoiceProtocol.EXTRA_ID, id.toLong())
+            context.startService(intent)
+            true
+        } catch (t: Throwable) {
+            Log.e(TAG, "no pude arrancar el proceso de la voz", t)
+            false
         }
-        conn.disconnect()
     }
 
     override fun speak(speechOutput: String) {
-        val engine = tts
-        if (engine == null) {
+        if (broken != null) {
             fallback.speak(speechOutput)
             return
         }
-        val myGen = generation.get()
+        val id = nextId.incrementAndGet()
+        inFlight[id] = speechOutput
         pending.incrementAndGet()
-        player.execute {
-            try {
-                if (myGen == generation.get() && !released) {
-                    synthesizeAndPlay(engine, speechOutput, myGen)
-                }
-            } catch (t: Throwable) {
-                Log.e(TAG, "Piper speak failed", t)
-            } finally {
-                if (pending.decrementAndGet() == 0) {
-                    val toRun = whenFinished.toList()
-                    whenFinished.clear()
-                    main.post { toRun.forEach { it.run() } }
-                }
+        if (!send(VoiceProtocol.ACTION_SPEAK, speechOutput, id)) {
+            finish(id, false, "no pude arrancar la voz", false)
+            return
+        }
+
+        // Si el proceso de la voz muere, nadie avisa: un reloj por frase garantiza que la app
+        // diga algo igual. 4 s de base más el tiempo que razonablemente tarda en hablar.
+        val timeout = Runnable {
+            if (inFlight.containsKey(id)) {
+                // no es un fallo definitivo: puede ser que esté bajando el modelo todavía
+                finish(id, false, "todavía no está lista", false)
             }
         }
+        watchdogs[id] = timeout
+        main.postDelayed(timeout, 6000L + 150L * speechOutput.length)
     }
 
-    private fun synthesizeAndPlay(engine: OfflineTts, text: String, myGen: Int) {
-        val sr = engine.sampleRate()
-        val minBuf = AudioTrack.getMinBufferSize(
-            sr, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_FLOAT
-        )
-        val at = AudioTrack.Builder()
-            .setAudioAttributes(
-                AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_ASSISTANT)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-                    .build()
-            )
-            .setAudioFormat(
-                AudioFormat.Builder()
-                    .setEncoding(AudioFormat.ENCODING_PCM_FLOAT)
-                    .setSampleRate(sr)
-                    .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
-                    .build()
-            )
-            .setBufferSizeInBytes(maxOf(minBuf, sr * 4))
-            .setTransferMode(AudioTrack.MODE_STREAM)
-            .build()
-        track = at
-        var written = 0L
-        try {
-            at.play()
-            engine.generateWithCallback(text, 0, 1.0f) { samples ->
-                if (myGen != generation.get() || released) {
-                    0
-                } else {
-                    at.write(samples, 0, samples.size, AudioTrack.WRITE_BLOCKING)
-                    written += samples.size
-                    1
-                }
+    private fun finish(id: Int, ok: Boolean, reason: String?, fatal: Boolean = false) {
+        val text = inFlight.remove(id) ?: return
+        watchdogs.remove(id)?.let { main.removeCallbacks(it) }
+        if (!ok) {
+            if (!fatal) failures += 1
+            Log.e(TAG, "la voz de Daniela falló: $reason")
+            if (reason != null && reason.isNotBlank()) {
+                VoiceStatus.set("La voz de Daniela falló ($reason). Habla la voz del teléfono.")
             }
-            // wait until everything written has been played (or we are stopped)
-            val deadline = System.currentTimeMillis() + written * 1000L / sr + 1500L
-            while (myGen == generation.get() && !released &&
-                at.playbackHeadPosition < written &&
-                System.currentTimeMillis() < deadline
-            ) {
-                Thread.sleep(20)
-            }
-        } finally {
-            try { at.stop() } catch (_: Throwable) {}
-            at.release()
-            if (track === at) track = null
+            if (fatal) broken = reason ?: "no se pudo cargar el motor"
+            try { fallback.speak(text) } catch (_: Throwable) {}
+        } else {
+            failures = 0
+        }
+        if (pending.decrementAndGet() <= 0) {
+            pending.set(0)
+            val toRun = whenFinished.toList()
+            whenFinished.clear()
+            main.post { toRun.forEach { it.run() } }
         }
     }
 
     override fun stopSpeaking() {
-        generation.incrementAndGet()
-        try { track?.pause(); track?.flush() } catch (_: Throwable) {}
+        send(VoiceProtocol.ACTION_STOP, null, 0)
+        inFlight.keys.toList().forEach { id ->
+            watchdogs.remove(id)?.let { main.removeCallbacks(it) }
+            inFlight.remove(id)
+        }
+        pending.set(0)
         fallback.stopSpeaking()
     }
 
@@ -215,19 +153,12 @@ class PiperSpeechDevice(private val context: Context, locale: Locale) : SpeechOu
     }
 
     override fun cleanup() {
-        released = true
-        generation.incrementAndGet()
-        val engine = tts
-        tts = null
-        player.execute { try { engine?.release() } catch (_: Throwable) {} }
-        player.shutdown()
-        loader.shutdown()
+        try { context.unregisterReceiver(receiver) } catch (_: Throwable) {}
+        send(VoiceProtocol.ACTION_SHUTDOWN, null, 0)
         fallback.cleanup()
     }
 
     companion object {
         private val TAG = PiperSpeechDevice::class.simpleName
-        const val MODEL_URL =
-            "https://github.com/LoOperCRC/sofi-android/releases/download/models-v1/sofi-voz-v2.zip"
     }
 }
